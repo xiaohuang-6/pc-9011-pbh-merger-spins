@@ -12,17 +12,17 @@ We audited every physical equation and numerical line of `data/solve.cpp.gz` aga
 
 | Component | Source formula | Audit status | Numerical verification |
 |---|---|---|---|
-| Kerr prograde ISCO $r_{\rm ISCO}(a)$, $E_{\rm ISCO}(a)$, $L_{\rm ISCO}(a)$ | Bardeen (1970) | **BUG (NaN near $a=0$)** | Exact algebraically, but `sqrt((3-z1)*(3+z1+2*z2))` hits negative radicand from IEEE-754 `cbrt` rounding for $|a| \lesssim 1.5\times 10^{-8}$. Fixed with `std::max(0.0, ...)`. |
-| Thin-disk spin-up ODE $d\chi/d\ln M = L_{\rm ISCO}/E_{\rm ISCO} - 2\chi$, cap $0.998$ | Bardeen (1970), Thorne (1974) | **PASS** | RK4 vs exact analytic $\sqrt{2/3}(M_0/M)(4-\sqrt{18(M_0/M)^2-2})$: `max_err = 6.082e-10`; `dt/2` convergence `5.706e-10` ($\chi_0=0$), `1.420e-9` ($\chi_0 \in [0.1,0.99]$); $d\chi/d\ln M(0) = \sqrt{27/2}$. |
+| Kerr prograde ISCO $r_{\rm ISCO}(a)$, $E_{\rm ISCO}(a)$, $L_{\rm ISCO}(a)$ | Bardeen (1970) | **BUG (NaN near $a=0$)** | Exact algebraically, but `sqrt((3-z1)*(3+z1+2*z2))` hits negative radicand from IEEE-754 `cbrt` rounding for $|a| \lesssim 1.5\times 10^{-8}$. Fixed with `std::max(0.0, ...)` in both `solve_fixed.cpp` and `solve_rev1.cpp`. |
+| Thin-disk spin-up ODE $d\chi/d\ln M = L_{\rm ISCO}/E_{\rm ISCO} - 2\chi$, cap $0.998$ | Bardeen (1970), Thorne (1974) | **PASS** | RK4 vs exact analytic $\sqrt{2/3}(M_0/M)(4-\sqrt{18(M_0/M)^2-2})$: `max_err = 6.082e-10`; `dt/2` convergence `5.706e-10` ($\chi_0=0$); exact general-$\chi_0$ Bardeen integral $M\sqrt{r_{\rm ISCO}(a)}=\mathrm{const}$ (`solve_rev1.cpp`) agrees with RK4 to `1.512e-9` across $\chi_0 \in \{0, [10^{-4}, 0.99]\}, \Delta\ln M \in [0, 2.0]$. |
 | Remnant final spin $\mathbf{a}_f$ | Barausse & Rezzolla (2009), `arXiv:0904.2577` | **PASS** | Parameters $s_4=-0.1229, s_5=0.4537, t_0=-2.8904, t_2=-3.5171, t_3=2.5763$ verified algebraically against the aligned limit ($-2\nu\tilde{a} + 2\nu\tilde{a}$ cancels). $q=1$ nonspinning: $\chi_f = 0.68646$; $q=1$ aligned $\chi=0.9$: $\chi_f = 0.93675$; $q=0.5$ nonspinning: $\chi_f = 0.62439$. |
 | Remnant radiated energy $E_{\rm rad}/M$ | Barausse, Morozova & Rezzolla (2012), `arXiv:1206.3803` | **BUG (NaN near $\tilde{a}=0$)** | $p_0=0.04827, p_1=0.01707$ and $\tilde{a}=(a_1^\parallel + q^2 a_2^\parallel)/(1+q)^2$ verified ($q=1$ nonspinning $E_{\rm rad}=0.04827$; aligned $\chi=0.9$: $0.09282$; $q=10^{-6}$ test particle matches $1-\sqrt{8/9}$). Same unguarded `sqrt((3-z1)*...)` NaN bug fixed. |
-| Recoil velocity $v_k$ | Campanelli et al. (2007), `gr-qc/0701164`; Lousto & Zlochower (2011), `1108.2009` | **PASS** | $A=1.2\times 10^4, B=-0.93, H=6.9\times 10^3, \xi=145^\circ$, $(V_{11},V_A,V_B,V_C)=(3677.76,2481.21,1792.45,1506.52)\,\mathrm{km\,s^{-1}}$; $\tilde{S}=2(\chi_{1z}+q^2\chi_{2z})/(1+q)^2$. Superkick ($q=1,\chi=0.9$ in-plane antiparallel): $v_{\max} = 3309.98\,\mathrm{km\,s^{-1}}$; $q=0.5$ nonspinning: $156.71\,\mathrm{km\,s^{-1}}$. (Note: Campanelli+07 constant-$\xi$ approximation gives $388.12\,\mathrm{km\,s^{-1}}$ for $q=1$ anti-aligned $\chi=0.9$.) |
+| Recoil velocity $v_k$ | Campanelli et al. (2007), `gr-qc/0701164`; Lousto & Zlochower (2011), `1108.2009` | **PASS** | $A=1.2\times 10^4, B=-0.93, H=6.9\times 10^3, \xi=145^\circ$, $(V_{11},V_A,V_B,V_C)=(3677.76,2481.21,1792.45,1506.52)\,\mathrm{km\,s^{-1}}$; $\tilde{S}=2(\chi_{1z}+q^2\chi_{2z})/(1+q)^2$. Superkick ($q=1,\chi=0.9$ in-plane antiparallel): $v_{\max} = 3309.98\,\mathrm{km\,s^{-1}}$; $q=0.5$ nonspinning: $156.71\,\mathrm{km\,s^{-1}}$. |
 | Effective precession spin $\chi_p$ | Schmidt, Ohme & Hannam (2015), PRD **91**, 024043 | **PASS** | $\max(\chi_{1\perp}, \frac{(4q+3)q}{4+3q}\chi_{2\perp})$ for $q=m_2/m_1 \le 1$. Bounded in $[0, 0.998]$. |
 | Early-binary merger-rate mass weight | Raidal et al. (2019), `arXiv:1812.01930` | **PASS** | Exact algebraic identity $\eta^{-34/37} M^{-32/37} \psi(m_1)\psi(m_2) = (m_1+m_2)^{36/37}(m_1 m_2)^{3/37} \frac{\psi(m_1)}{m_1}\frac{\psi(m_2)}{m_2}$ verified to relative error `8.976e-16`; number-weighted lognormal shift $\mu \to \mu - \sigma^2$ exact. |
-| Early-binary tail rejection cap `wref` | Rejection sampler at $m_1=m_2=200\,M_\odot$ | **MINOR BIAS (fixed)** | At $\sigma_m=0.8$, $200\,M_\odot$ is $4.04\sigma$ above the median; $P(w_r > w_{\rm ref}) \approx 4\times 10^{-7}$ (detection-weighted loss $\approx 7.2\times 10^{-4}$). Fixed in `solve_fixed.cpp` using exact importance weight $w_r/w_{\rm ref}$ whenever $w_r > w_{\rm ref}$ (`18` events caught). |
+| Early-binary tail rejection cap `wref` | Rejection sampler at $m_1=m_2=200\,M_\odot$ | **MINOR BIAS (fixed)** | Fixed with exact importance weight $w_r/w_{\rm ref}$ whenever $w_r > w_{\rm ref}$ (`18` events in `fixed_0..15`, `226` events in `eb_iso_aligned`). |
 | `neff_events` | Output JSON field | **BUG (fixed)** | `solve.cpp` printed unweighted `A.n[0]` for both `unweighted` and `detection_weighted`. Fixed to report true Kish $N_{\rm eff} = (\sum w)^2/\sum w^2$. |
-| `KL_chieff_vs_nonspin` | `eps = 0.5` Jeffreys smoothing | **STATISTICAL ARTIFACT** | Baseline is `maxwell_0.01` (not exact $\chi=0$). When baseline bins are empty (`facc=0`), `eps=0.5` makes KL grow as $\ln N$, yielding unphysical `N_events_3sigma < 1`. Fixed via bounded `JSD_chieff_vs_m001` in `solve_fixed.cpp` and Gaussian-noise-convolved KL in `verify.py`. |
-| Accretion & cluster pairing | Parametric toy prescriptions | **MODEL ASSUMPTION** | Independent component accretion $\Delta\ln M = \min(2, f_{\rm acc}(m/30\,M_\odot)^1)$ with disk alignment for $\Delta\ln M > 0.05$ (does not include De Luca+2020 binary circumbinary $q\to 1$ boost, $z_{\rm cut}$, or $f_{\rm PBH}$). Cluster pairing uses $w \propto m^4$, $n_{\rm merge}=0.3N$, isotropic tilts at every pairing. |
+| `KL_chieff_vs_nonspin` | `eps = 0.5` Jeffreys smoothing | **STATISTICAL ARTIFACT** | Baseline is `maxwell_0.01` (not exact $\chi=0$). Empty baseline bins make `eps=0.5` KL grow as $\ln N$. Replaced by bounded `JSD_chieff_vs_m001` and Gaussian-noise-convolved KL in `verify.py`. |
+| Early-binary spin-direction prescription | Aligned ($\Delta\ln M > 0.05$) vs isotropic | **MODEL ASSUMPTION (both variants run)** | `solve.cpp` aligns spins to $\mathbf{L}$ once $\Delta\ln M > 0.05$, whereas De Luca et al. (`arXiv:2003.02778`) and Franciolini et al. (`arXiv:2105.03349`) take PBH spin directions to be isotropic. Revision 1 (`data/solve_rev1.cpp.gz`, `data/eb_iso_aligned.json.gz`) runs **both** aligned and isotropic variants side by side with common random numbers. |
 
 ---
 
@@ -32,66 +32,122 @@ In `solve.cpp`, lines 23 and 69 compute $\sqrt{(3-z_1)(3+z_1+2z_2)}$ where
 $$z_1 = 1 + (1-a^2)^{1/3}\bigl[(1+a)^{1/3} + (1-a)^{1/3}\bigr].$$
 Mathematically $z_1 \le 3$ for all $|a| \le 1$ by concavity of $x^{1/3}$. In IEEE-754 double precision (`g++ -O3`, `std::cbrt`), testing $a \in [10^{-12}, 10^{-6}]$ yields `3,540 / 1,000,000` `NaN`s, beginning at $a = 1.6\times 10^{-11}$ where $z_1 - 3 = +4.440892098500626\times 10^{-16}$. Across random $|a| \in [0, 10^{-2}]$, the failure rate is $\approx 5\times 10^{-7}$ (max offending $|a| = 1.476\times 10^{-8}$).
 
-In `early_binary`, the 3D Maxwell birth-spin density scales as $\chi^2$, giving negligible probability near $0$; hence **192/192** `early_binary` configs in `wave5` are NaN-free. In `cluster`, the signed effective spin $\tilde{a} = (\chi_{1z}+q^2\chi_{2z})/(1+q)^2$ has finite density at $\tilde{a}=0$, so over $10^9$–$2.5\times 10^{10}$ mergers per config it repeatedly triggers `R.m = NaN`, which then poisons `s_ace`, `s_ce`, `mchi_n[1][0]`, and `detection_weighted.n`. Exact `wave5` breakdown (`data/wave5_digest.json.gz`):
-
-- `early_binary`: **192/192 clean**, `0` NaN.
+In `data/wave5_digest.json.gz`:
+- `early_binary`: **192/192 clean**, `0` NaN (3D Maxwell density scales as $\chi^2$ near $0$).
 - `cluster`: **99/192 fully clean**, **38/192 KL-only NaN** (poisoned via `maxwell_0.01` baseline), **55/192 direct NaN**.
 
-Patched `data/solve_fixed.cpp.gz` adds `std::max(0.0, ...)` before `std::sqrt` in both `r_isco()` and `merge_fit()`, passes a `100,001`-point regression test for $a \in [0, 10^{-7}]$, passes a `10^6`-trial C++ random fuzz (`0` bad) and a `20,000`-trial Python verifier fuzz (`0` bad), and achieves **`nan_bad = 0`** across all **16 tasks / 192 configs** (`3,910,993` accepted early binaries + `31,853,385` cluster mergers) with bit-identical determinism verified between `OMP_NUM_THREADS=4` and `OMP_NUM_THREADS=8`.
+Patched `solve_fixed.cpp` and `solve_rev1.cpp` clamp `(3-z1)*(3+z1+2*z2)` with `std::max(0.0, ...)`, pass a `100,001`-point near-zero regression test, and achieve **`nan_bad = 0`** across all 192 configs in `fixed_0..15.json.gz` (`3,910,993` early binaries + `31,853,385` cluster mergers) and all revision-1 artifacts.
 
 ---
 
 ## 3. Cross-Check Against the 16-Shard `wave5` Archive & Heavy-Tail Collapse
 
 Comparing `data/fixed_0..15.json.gz` with `data/wave5_digest.json.gz`:
-
-- Unweighted `early_binary` (all 192 configs): `max |Δmean_chieff| = 0.00752`, `max |Δmean_abs_chieff| = 0.00552`, `max |Δfrac(chi_eff > 0.1)| = 0.00707`.
-- Unweighted `cluster` (all 137 non-direct-NaN configs): `max |Δmean_chieff| = 0.00432`, `max |Δfrac(chi_eff > 0.1)| = 0.03659`.
-- **Detection-weighting (`M_tot^2.2`) collapse at $\sigma_m = 0.8$:** With true Kish $N_{\rm eff}$, `fixed_9` (`sigma_m=0.8, facc=0.3, maxwell_0.05`, `early_binary`) yields $N_{\rm eff} = 2.36$ out of `9,291` events (`min_neff_ratio_eb_dw = 2.54e-4`), and `fixed_4` (`cluster`) yields `min_neff_ratio_cl_dw = 2.79e-4`. In `wave5` `results_10.json` (`vesc=100, facc=0.3, sigma_m=0.8, maxwell_0.2`), **`99.447%`** (`3.608e15 / 3.628e15`) of the `detection_weighted` sum across `2.43e9` cluster mergers sits in the single overflow bin $M_{\rm tot} \ge 1000\,M_\odot$ with $\langle\chi_1\rangle = 0.059$, flipping `frac(chi1 > 0.5)` from `0.847` (unweighted) to `0.0099` (detection-weighted). This demonstrates that un-truncated `M_tot^2.2` weighting is invalid for wide lognormal/runaway PBH populations without a realistic GW detector-horizon mass cutoff.
-
----
-
-## 4. Convergent GW-Noise-Convolved Birth-Spin Distinguishability ($N_{3\sigma}$)
-
-To replace the diverging `eps = 0.5` raw KL metric, `verify.py` convolves `hist_chieff` with a Gaussian measurement kernel of width $\sigma_{\rm meas} \in \{0.02, 0.05, 0.10\}$ and computes the Sanov $3\sigma$ threshold $N_{3\sigma} = 4.5 / D_{\rm KL}(P_{\rm spin} * G_\sigma \| P_{\rm m0.01} * G_\sigma)$ (high-precision `wave5` histograms for `early_binary`, NaN-free `fixed` histograms for `cluster` at $v_{\rm esc}=300\,\mathrm{km\,s^{-1}}$, all at $\sigma_m = 0.4$):
-
-| Channel / regime | Spin model vs `maxwell_0.01` | $N_{3\sigma}$ ($\sigma_{\rm meas}=0.02$) | $N_{3\sigma}$ ($\sigma_{\rm meas}=0.05$) | $N_{3\sigma}$ ($\sigma_{\rm meas}=0.10$) |
-|---|---|---:|---:|---:|
-| Early binary, `facc=0` | `maxwell_0.05` | 6.8 | 99.3 | 1232.5 |
-| Early binary, `facc=0` | `maxwell_0.1` | 1.1 | 9.7 | 87.5 |
-| Early binary, `facc=0` | `uniform_0_1` | 0.1 | 0.5 | 2.3 |
-| Early binary, `facc=0.1` | `maxwell_0.05` | 34.2 | 56.1 | 124.9 |
-| Early binary, `facc=0.1` | `maxwell_0.1` | 6.8 | 11.1 | 23.5 |
-| Early binary, `facc=0.3` | `maxwell_0.05` | 60.5 | 75.2 | 123.1 |
-| Early binary, `facc=0.3` | `maxwell_0.1` | 13.5 | 16.1 | 25.3 |
-| Early binary, `facc=1.0` | `maxwell_0.05` | 509.0 | 665.3 | 1240.9 |
-| Early binary, `facc=1.0` | `maxwell_0.1` | 100.5 | 135.2 | 260.7 |
-| Early binary, `facc=1.0` | `uniform_0_1` | 11.4 | 18.6 | 40.9 |
-| Cluster ($v_{\rm esc}=300$), `facc=0` | `maxwell_0.05` | 156.7 | 1883.3 | 35386.4 |
-| Cluster ($v_{\rm esc}=300$), `facc=0` | `maxwell_0.1` | 51.3 | 225.4 | 2287.4 |
-| Cluster ($v_{\rm esc}=300$), `facc=0` | `uniform_0_1` | 20.2 | 31.6 | 61.6 |
-| Cluster ($v_{\rm esc}=300$), `facc=1.0` | `maxwell_0.05` | 3009.4 | 5247.6 | 7688.6 |
-| Cluster ($v_{\rm esc}=300$), `facc=1.0` | `maxwell_0.1` | 5231.1 | 8255.9 | 13793.6 |
-| Cluster ($v_{\rm esc}=300$), `facc=1.0` | `uniform_0_1` | 286.8 | 356.3 | 584.8 |
-
-*(Note: for `cluster` at `facc=1.0, vesc=300`, `fixed_15` has 64 clusters per config, so the exact `N_3sigma` values carry finite-cluster-sample variance; the qualitative order-of-magnitude erasure $N_{3\sigma} \sim 10^3$–$10^4$ is robust.)*
-
-Physical mechanism for the non-monotonicity of `maxwell_0.05` at $\sigma_{\rm meas}=0.10$ (`1232.5 -> 124.9 -> 123.1 -> 1240.9`): at `facc=0`, distinguishing two zero-mean distributions relies on variance broadening (scaling as $\sigma_{\rm meas}^4$); at `facc=0.1`–`0.3`, Bardeen spin-up converts a small birth-spin offset into a mean shift ($\Delta\langle\chi_{\rm eff}\rangle \approx 0.039$ at `facc=0.3`), which scales more favorably as $\sigma_{\rm meas}^2$; at `facc=1.0`, saturation near the Thorne limit compresses both distributions together, again erasing birth-spin memory.
+- Unweighted `early_binary` (192/192): `max |Δmean_chieff| = 0.00752`, `max |Δmean_abs_chieff| = 0.00552`, `max |Δfrac(chi_eff > 0.1)| = 0.00707`.
+- Unweighted `cluster` (137/192 non-direct-NaN): `max |Δmean_chieff| = 0.00432`, `max |Δfrac(chi_eff > 0.1)| = 0.03659`.
+- **Detection-weighting (`M_tot^2.2`) collapse at $\sigma_m = 0.8$:** With true Kish $N_{\rm eff}$, `fixed_9` (`early_binary`) drops to `min_neff_ratio_eb_dw = 0.000254` and `fixed_4` (`cluster`) to `min_neff_ratio_cl_dw = 0.000279`. In `wave5` `results_10.json` (`vesc=100, facc=0.3, sigma_m=0.8, maxwell_0.2`), **`99.447%`** of the `2.43e9`-event `detection_weighted` sum lies in the overflow bin $M_{\rm tot} \ge 1000\,M_\odot$ ($\langle\chi_1\rangle = 0.059$). Un-truncated `sigma_m = 0.8` `detection_weighted` outputs should not be compared to LVK catalogs without a detector-horizon mass cutoff.
 
 ---
 
-## 5. Literature Context & Honest Comparison
+## 4. Revision 1: Early-Binary Birth-Spin Distinguishability — Aligned vs Isotropic
 
-- **Birth spin & accretion theory:** De Luca et al. (2019, `arXiv:1903.01179`) show from peak theory that PBHs born from radiation-era collapse typically have percent-level dimensionless spins ($a_s \sim \sigma_\delta\sqrt{1-\gamma^2}/(2\pi) \lesssim 0.01$), corresponding closely to our `maxwell_0.01` baseline. De Luca et al. (2020, `arXiv:2003.02778`, `arXiv:2005.05641`) and Franciolini et al. (2022, `arXiv:2105.03349`) compute cosmological Bondi-Hoyle accretion with mass-spin correlations and $f_{\rm PBH}$ constraints against LIGO/Virgo catalogs. Our `facc = 0.1` `early_binary` run reproduces the same qualitative positive mass-spin correlation (at $\sigma_m=0.8$, `mean_chi1_vs_logMtot` rises from `0.026` to `0.998` across $1$–$1000\,M_\odot$), while our parametric model isolates the roles of birth spin, effective accretion, and hierarchical cluster retention across 192 configurations.
-- **Comparison to GWTC-4.0 (`arXiv:2508.18083`, building on GWTC-3 `arXiv:2111.03634`):** LVK reports that **24%–42%** of merging binaries in GWTC-4.0 have negative effective inspiral spins ($\chi_{\rm eff} < 0$), with skewness favoring $\epsilon < 0$ at **99.3% credibility**. In this model:
-  - Strongly accreting early binaries (`facc >= 0.3`) yield `frac(chi_eff < -0.05) = 0.0000` (`sigma_m=0.4`) and $\langle\chi_{\rm eff}\rangle \ge 0.47$, incompatible with the bulk of GWTC-4.0.
-  - Non-accreting near-zero birth-spin PBHs (`maxwell_0.01`, `facc=0`) yield `frac(chi_eff < -0.05) = 0.0000` (`early_binary`) and `0.0072` (`vesc=10` clusters), too narrow to explain GWTC-4.0 alone.
-  - High-`vesc` or accreting dynamical clusters yield `frac(chi_eff < -0.05) = 0.20`–`0.45`, matching the negative-tail fraction, but remain symmetric around zero rather than skewed.
-- **What this does *not* claim:** It does not include redshift-dependent Bondi-Hoyle accretion ($z_{\rm cut}$, $f_{\rm PBH}$), circumbinary secondary-boosted accretion ($q\to 1$), GW detector selection functions replacing $M_{\rm tot}^{2.2}$, eccentric/precession waveform systematics, or mixed astrophysical+PBH hierarchical Bayesian inference on GWTC-4.0 event posteriors.
+The original submission evaluated early binaries only under the aligned-accretion rule ($\Delta\ln M > 0.05 \implies \hat{\mathbf{s}}_i = \hat{\mathbf{L}}$). In `data/solve_rev1.cpp.gz` and `data/eb_iso_aligned.json.gz` (`20,000,000` trials/config $\approx 966{,}000$ accepted events/config, 56 configs including an independent second-seed `maxwell_0.01_null`, `226` tail importance-weighted events, `nan_bad = 0`), we run **both** the aligned case and an **isotropic** variant ($\hat{\mathbf{s}}_i$ drawn isotropically on $S^2$ regardless of $\Delta\ln M$, keeping the same masses and Bardeen spin magnitudes, matching the orientation assumption of `arXiv:2003.02778` and `arXiv:2105.03349`).
+
+Aligned `eb_iso_aligned` matches the high-precision `wave5` archive to `max |Δmean_chieff| = 0.00071` across all 48 model configs. At `facc = 0`, aligned and isotropic are bit-identical (`verify.py` asserts exact equality).
+
+Table 4a — Sanov $3\sigma$ thresholds $N_{3\sigma} = 4.5 / D_{\rm KL}(P_{\rm spin}*G_\sigma \| P_{\rm m0.01}*G_\sigma)$ at $\sigma_m = 0.4$ ($\sigma_{\rm meas} = 0.02 / 0.05 / 0.10$):
+
+| `facc` | Spin model vs `maxwell_0.01` | Aligned ($\Delta\ln M > 0.05$) | Isotropic (all $\Delta\ln M$) |
+|---:|---|---:|---:|
+| `0.0` | `maxwell_0.05` | `6.8 / 99.1 / 1230.0` | `6.8 / 99.1 / 1230.0` |
+| `0.0` | `maxwell_0.1` | `1.1 / 9.7 / 87.4` | `1.1 / 9.7 / 87.4` |
+| `0.0` | `maxwell_0.2` | `0.2 / 1.5 / 9.2` | `0.2 / 1.5 / 9.2` |
+| `0.0` | `uniform_0_1` | `0.1 / 0.5 / 2.3` | `0.1 / 0.5 / 2.3` |
+| `0.0` | *null* (`m0.01` seed B) | `1.5e7 / 8.3e7 / 3.2e8` | `1.5e7 / 8.3e7 / 3.2e8` |
+| `0.1` | `maxwell_0.05` | `34.7 / 57.0 / 126.8` | `89.0 / 132.1 / 344.0` |
+| `0.1` | `maxwell_0.1` | `6.9 / 11.1 / 23.6` | `19.2 / 26.5 / 61.5` |
+| `0.1` | `maxwell_0.2` | `1.6 / 2.7 / 5.1` | `5.2 / 6.5 / 12.7` |
+| `0.1` | `uniform_0_1` | `0.5 / 1.2 / 2.0` | `2.2 / 2.8 / 4.7` |
+| `0.1` | *null* (`m0.01` seed B) | `3.0e5 / 1.3e6 / 5.4e6` | `2.7e5 / 6.4e5 / 2.0e6` |
+| `0.3` | `maxwell_0.05` | **`61.0 / 75.7 / 123.9`** | **`846.5 / 940.2 / 1286.6`** |
+| `0.3` | `maxwell_0.1` | `13.5 / 16.2 / 25.4` | `164.4 / 181.3 / 244.7` |
+| `0.3` | `maxwell_0.2` | `3.7 / 4.2 / 6.2` | `38.5 / 42.1 / 55.6` |
+| `0.3` | `uniform_0_1` | `1.8 / 2.1 / 3.1` | `15.8 / 17.2 / 22.4` |
+| `0.3` | *null* (`m0.01` seed B) | `5.2e5 / 1.6e6 / 4.9e6` | `2.2e5 / 4.9e5 / 1.2e6` |
+| `1.0` | `maxwell_0.05` | `505.4 / 656.8 / 1222.2` | `22092.9 / 27290.7 / 37113.6` |
+| `1.0` | `maxwell_0.1` | `99.5 / 133.7 / 257.6` | `6581.5 / 7435.0 / 9649.8` |
+| `1.0` | `maxwell_0.2` | `23.0 / 33.2 / 68.7` | `1618.6 / 1833.1 / 2471.8` |
+| `1.0` | `uniform_0_1` | `11.5 / 18.7 / 40.9` | `782.7 / 928.9 / 1318.1` |
+| `1.0` | *null* (`m0.01` seed B) | `7.7e5 / 2.6e6 / 8.9e6` | `2.1e5 / 5.6e5 / 1.5e6` |
+
+Key finding: removing disk alignment increases $N_{3\sigma}$ by roughly an order of magnitude at `facc = 0.3` (reproducing the reviewer's ~980 shift for `maxwell_0.05` at $\sigma_{\rm meas}=0.05$: **`75.7` aligned → `940.2` isotropic**, $\approx 12.4\times$) and by $\sim 20\text{--}70\times$ at `facc = 1.0`. Every isotropic early-binary row lies well below its same-model null (`maxwell_0.01` seed B is $9.5\times$ to $>10^7\times$ smaller in $D_{\rm KL}$). The low aligned thresholds (`61.0–505.4` for `maxwell_0.05`) are therefore **strictly limited to the aligned-disk accretion assumption**.
 
 ---
 
-## 6. Verified References
+## 5. Revision 1: High-Cluster-Count Convergence, Whole-Cluster Bootstrap, and Same-Model Null (`vesc = 300 km/s`, `sigma_m = 0.4`)
+
+The original 64-cluster-per-model estimates in `fixed_3` and `fixed_15` (`CL300 facc=0 maxwell_0.05` at $\sigma_{\rm meas}=0.10$: `35386.4`; `CL300 facc=1`: `3009.4 / 5247.6 / 7688.6`, `5231.1 / 8255.9 / 13793.6`, `286.8 / 356.3 / 584.8`) and the accompanying claim that the "$10^3$–$10^4$ scale is robust" are **explicitly withdrawn** due to severe finite-cluster variance (in `facc=1, vesc=300`, even across 64-cluster blocks, `frac(|chi_eff| < 0.1)` has standard deviation `0.042`, ranging `0.20`–`0.46`, driven by stochastic runaway IMBHs spinning down and dominating mergers in individual clusters).
+
+We reran `vesc = 300 km/s`, `sigma_m = 0.4` at **`facc = 0.0` and `facc = 1.0`** with **`M = 8,192` clusters per model** (**128× more clusters** than `fixed_3` / `fixed_15`, $\approx 5.6\text{ million}$ mergers/model) using exact Bardeen (1970) spin-up (`solve_rev1.cpp`, thread-determinism verified bit-identical `OMP_NUM_THREADS=4` vs `8`), storing `K = 128` disjoint blocks of `64` whole clusters each plus an **independent second-seed `maxwell_0.01_null`** (`8,192` additional clusters per `facc`).
+
+In `verify.py`:
+- **Whole-cluster bootstrap:** `B = 500` deterministic resamples of the `K = 128` whole-cluster blocks (95% CI: `[2.5th, 97.5th]` percentiles).
+- **Same-model null:** (i) direct $D_{\rm KL}(P_{\rm m0.01, B} * G_\sigma \| P_{\rm m0.01, A} * G_\sigma)$ and (ii) `500` random disjoint-half splits of the `256` pooled `maxwell_0.01` blocks (reporting median and 95th percentile $D_{\rm KL}^{\rm null,95}$).
+- **Strict resolution gate:** a point estimate with 95% CI is reported **only** when $D_{\rm KL}^{\rm obs} > 3\,D_{\rm KL}^{\rm null,95}$ **and** $D_{\rm KL}^{\rm boot,2.5} > D_{\rm KL}^{\rm null,95}$. Otherwise only a conservative **lower limit** $N_{3\sigma} > 4.5 / \max(D_{\rm KL}^{\rm boot,97.5}, D_{\rm KL}^{\rm null,95})$ is reported.
+
+### Table 5a — `cluster`, $v_{\rm esc} = 300\,\mathrm{km\,s^{-1}}$, `facc = 0.0` (`M = 8,192` clusters/model; `m0.01` = `5,648,018`, `null` = `5,520,330` mergers)
+
+| Model vs `maxwell_0.01` | $\sigma_{\rm meas}=0.02$ | $\sigma_{\rm meas}=0.05$ | $\sigma_{\rm meas}=0.10$ |
+|---|---:|---:|---:|
+| *Same-model null* (direct / perm p95) | `145,743` / `48,426` | `275,761` / `80,477` | `436,245` / `122,545` |
+| `maxwell_0.05` | `156.0 [147.4, 162.7]` (310.4×) | `1570.3 [1417.1, 1713.2]` (51.2×) | `18667.7 [10886.2, 27469.0]` (6.6×) |
+| `maxwell_0.1` | `53.1 [51.2, 55.2]` (911.5×) | `232.8 [222.3, 243.5]` (345.7×) | `2402.2 [2264.6, 2504.7]` (51.0×) |
+| `maxwell_0.2` | `29.4 [28.4, 30.6]` (1644.8×) | `65.7 [62.6, 69.3]` (1225.1×) | `303.7 [281.7, 329.8]` (403.5×) |
+| `uniform_0_1` | `20.6 [19.7, 21.4]` (2350.1×) | `31.9 [30.3, 33.6]` (2521.2×) | `62.4 [59.0, 66.2]` (1962.4×) |
+
+All 12 `facc = 0.0` entries pass the resolution gate (`obs/null95 = 6.6×–2521.2×`). In particular, `maxwell_0.05` at $\sigma_{\rm meas}=0.10$ converges to `18667.7 [10886.2, 27469.0]` (withdrawing the noisy 64-cluster `35386.4`).
+
+### Table 5b — `cluster`, $v_{\rm esc} = 300\,\mathrm{km\,s^{-1}}$, `facc = 1.0` (`M = 8,192` clusters/model; `m0.01` = `5,627,480`, `null` = `5,720,143` mergers)
+
+| Model vs `maxwell_0.01` | $\sigma_{\rm meas}=0.02$ | $\sigma_{\rm meas}=0.05$ | $\sigma_{\rm meas}=0.10$ |
+|---|---:|---:|---:|
+| *Same-model null* (direct / perm p95) | `139,459` / `16,954` | `172,554` / `21,318` | `261,164` / `34,040` |
+| `maxwell_0.05` | **`> 9154.7`** *(0.3×, unresolved)* | **`> 12162.6`** *(0.3×, unresolved)* | **`> 21064.9`** *(0.3×, unresolved)* |
+| `maxwell_0.1` | **`> 5306.1`** *(1.4×, unresolved)* | **`> 6898.3`** *(1.4×, unresolved)* | **`> 12075.8`** *(1.4×, unresolved)* |
+| `maxwell_0.2` | `3170.4 [2478.5, 3314.8]` (5.3×) | `3714.3 [2840.2, 3941.8]` (5.7×) | `5524.5 [3865.2, 6230.7]` (6.2×) |
+| `uniform_0_1` | `1760.2 [1400.7, 1834.3]` (9.6×) | `2116.9 [1635.5, 2242.9]` (10.1×) | `3229.2 [2293.5, 3657.6]` (10.5×) |
+
+*(Ratios in parentheses are `KL_obs / KL_perm_null_p95`. Unresolved rows report conservative 97.5% lower limits `4.5 / max(KL_boot_97.5, KL_perm_null_p95)` — note bootstrap plug-in variance pushes `KL_boot_97.5` above `KL_perm_null_p95` when the signal is near the null, making these limits strictly conservative. The old 64-cluster `uniform_0_1` result `286.8 / 356.3 / 584.8` was biased low by ~6×; the true converged value is **`1760.2 / 2116.9 / 3229.2`**, driven by the high-spin 1G+1G wing `frac(|chi_eff| > 0.8)` rising from `0.0180` (`maxwell_0.01`) / `0.0179` (`null`) to `0.0263` (`uniform_0_1`) and `0.0241` (`maxwell_0.2`).)*
+
+---
+
+## 6. Corrected GWTC-4.0 Comparison (Matching $\chi_{\rm eff} < 0$ Definition & Skewness Sign)
+
+GWTC-4.0 (`arXiv:2508.18083`) reports that **`0.24`–`0.42`** of merging binaries have **$\chi_{\rm eff} < 0$**, and its $\epsilon$-skew-normal model favors **$\epsilon < 0$ at 99.3% credibility**, which corresponds to **positive skewness** (a tail skewed toward positive $\chi_{\rm eff}$ — correcting our previous wording that erroneously said "negative skewness").
+
+Comparing strictly on **`frac(chi_eff < 0)`** (and withdrawing the prior qualitative-agreement claim that compared `frac(chi_eff < -0.05)` against GWTC-4.0's `chi_eff < 0`!):
+
+| Population (this model) | `frac(chi_eff < 0)` | Skewness | Comparison to GWTC-4.0 (`0.24`–`0.42`, positive skew) |
+|---|---|---|---|
+| **All cluster configs** (`fixed_0..15`, all `facc`, `vesc`, `sigma_m`) | `0.4947`–`0.5044` | Symmetric ($\approx 0$) | **Above** `0.24`–`0.42` and unskewed (previous "agreement" using `< -0.05` is **withdrawn**). |
+| **Isotropic early binaries** (all `facc`, `sigma_m`) | `0.4991`–`0.5013` | Symmetric ($\approx 0$) | **Above** `0.24`–`0.42` and unskewed. |
+| **Aligned early binaries**, `facc = 0` | `0.4992`–`0.5013` | Symmetric ($\approx 0$) | **Above** `0.24`–`0.42` and unskewed. (Separately, for `maxwell_0.01`, the distribution is extremely narrow: `frac(chi_eff < -0.05) = 0.0000`.) |
+| **Aligned early binaries**, `facc = 0.1` | `0.1576`–`0.1885` | Negative (`-0.25` to `-0.62` at $\sigma_m=0.4$) | **Below** `0.24`–`0.42`. |
+| **Aligned early binaries**, `facc = 0.3` | `0.0000`–`0.0112` | $+0.47$ to $-0.47$ ($\sigma_m=0.4$) | **Far below** `0.24`–`0.42` with $\langle\chi_{\rm eff}\rangle \ge 0.47$ — **limited strictly to the aligned-disk accretion assumption**. |
+| **Aligned early binaries**, `facc = 1.0` | `0.0000`–`0.0000` | Negative (`-1.13` to `-2.03` at $\sigma_m=0.4$) | **Zero** negative fraction with $\langle\chi_{\rm eff}\rangle \ge 0.90$ — **limited strictly to the aligned-disk accretion assumption**. |
+
+No single pure-PBH channel in this parametric model simultaneously reproduces GWTC-4.0's `0.24`–`0.42` negative $\chi_{\rm eff}$ fraction **and** positive skewness.
+
+---
+
+## 7. Scope Limits & What This Does *Not* Claim
+
+- Does not include redshift-integrated cosmological Bondi-Hoyle accretion ODEs ($z_{\rm cut}$, $f_{\rm PBH}$), circumbinary secondary-boosted accretion ($q \to 1$), GW detector selection functions replacing $M_{\rm tot}^{2.2}$, eccentric/precession waveform systematics, or hierarchical Bayesian inference on individual GWTC-4.0 posteriors.
+- Cluster runs fix $\alpha = 4.0$, $n_{\rm merge} = 0.3N$, $N \in [256, 8192]$, and isotropic spin tilts at each pairing. Even at `M = 8,192` clusters/model, `CL300 facc=1` `maxwell_0.05` and `maxwell_0.1` remain below/near the permutation-null tail and are reported as lower limits only.
+
+---
+
+## 8. Verified References
 
 1. J. M. Bardeen, *Kerr Metric Black Holes*, Nature **226**, 64–65 (1970). https://doi.org/10.1038/226064a0
 2. K. S. Thorne, *Disk-accretion onto a black hole. II. Evolution of the hole*, ApJ **191**, 507–519 (1974). https://doi.org/10.1086/152991

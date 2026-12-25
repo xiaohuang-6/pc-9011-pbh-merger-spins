@@ -3,26 +3,33 @@
 
 Zero external dependencies; compatible with Python 3.6+.
 Verifies:
-  1. data/manifest.json SHA-256 digests and byte lengths for all 20 .gz artifacts.
+  1. data/manifest.json SHA-256 digests and byte lengths for all 24 .gz artifacts.
   2. Strict RFC 8259 JSON parsing (rejects NaN / Infinity) across all .json.gz files.
   3. Independent GR/accretion invariants:
-     - Bardeen (1970) ISCO, E_isco, L_isco, dchi/dlnM, RK4 vs analytic, dt/2, Thorne cap 0.998.
-     - Explicit reproduction of the IEEE-754 cbrt double-rounding NaN bug in solve.cpp
-       for |a| <= 1.5e-8 and verification that max(0.0, ...) eliminates it.
+     - Bardeen (1970) ISCO, E_isco, L_isco, dchi/dlnM, RK4 vs analytic, dt/2,
+       Thorne cap 0.998, AND exact closed-form Bardeen integral M*sqrt(r_isco)=const
+       vs RK4 across [0, 0.99] x [0, 2.0].
+     - Source audit confirming solve.cpp lacks the IEEE-754 cbrt guard and both
+       solve_fixed.cpp and solve_rev1.cpp contain std::max(0.0, ...).
      - Barausse-Rezzolla (2009) final spin, Barausse-Morozova-Rezzolla (2012) E_rad,
        Campanelli+ (2007) / Lousto-Zlochower (2012) recoil kick, NR benchmarks,
-       test-particle limits, and 20,000-binary random bound sweep (chi_eff, chi_p, M_f, chi_f).
+       test-particle limits, and 20,000-binary random bound sweep.
      - Early-binary merger-rate mass scaling identity (Raidal et al. 2019).
-  4. Full 16-task fixed_0..15.json.gz audit (192 configs x 2 channels x 2 weightings):
-     - Schema, nan_bad == 0, histogram sum conservation, bounds, Kish N_eff bounds,
-       histogram-vs-moment consistency, JSD recomputation, vesc invariance (EB),
-       zero-accretion symmetry, accretion spin-up monotonicity (EB), retention monotonicity (CL).
-  5. Cross-check against wave5_digest.json.gz (original solve.cpp HPC archive):
-     - Confirms 192/192 EB clean, 99/192 CL clean, 38/192 CL KL-only NaN, 55/192 CL direct NaN.
-     - Confirms agreement on all 192 EB unweighted means/fractions and all 137 non-direct-NaN CL.
-     - Verifies the wave5 M^2.2 runaway overflow-bin collapse on results_10 (sigma_m=0.8).
-  6. Prints convergent Gaussian-convolved GW-noise N_3sigma tables (sigma_meas = 0.02, 0.05, 0.10).
-  7. Runs 10 fail-closed in-memory tamper tests (must reject every perturbation).
+  4. Full 16-task fixed_0..15.json.gz audit (192 configs x 2 channels x 2 weightings).
+  5. Cross-check against wave5_digest.json.gz (original solve.cpp HPC archive).
+  6. Revision-1 isotropic vs aligned early-binary comparison (eb_iso_aligned.json.gz):
+     - Schema, conservation, bounds, JSD recomputation, facc=0 exact identity,
+       isotropic symmetry, aligned spin-up, and cross-check vs wave5 aligned EB.
+     - Noise-convolved N_3sigma (aligned & isotropic + same-model null).
+  7. Revision-1 high-cluster-count convergence audit (cluster_conv_facc{0,1}.json.gz):
+     - M=8192 clusters/model, K=128 disjoint 64-cluster blocks, independent
+       maxwell_0.01_null baseline (another 8192 clusters).
+     - Whole-cluster block bootstrap 95% CIs (B=500, deterministic seed) and
+       1000-split disjoint-half permutation null (median & 95th percentile).
+     - Strict resolution gate: reports LOWER LIMIT ONLY unless KL_obs > 3*KL_null_p95
+       and bootstrap 2.5th percentile > KL_null_p95.
+  8. Exact GWTC-4.0 chi_eff < 0 comparison across all channels (no definition mixing).
+  9. Runs 14 fail-closed in-memory tamper tests (must reject every perturbation).
 """
 import copy
 import gzip
@@ -31,7 +38,6 @@ import json
 import math
 import os
 import random
-import sys
 
 PI = math.pi
 A_THORNE = 0.998
@@ -39,6 +45,10 @@ SPIN_MODELS = ["maxwell_0.01", "maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "ma
 VESCS = [10, 30, 100, 300]
 FACCS = [0.0, 0.1, 0.3, 1.0]
 SIGMAS = [0.4, 0.8]
+SIGMA_MEAS = (0.02, 0.05, 0.10)
+NULL_MULT_GATE = 3.0
+BOOT_B = 500
+NULL_PERM_B = 500
 
 
 def cbrt(x):
@@ -47,12 +57,6 @@ def cbrt(x):
     if x > 0.0:
         return x ** (1.0 / 3.0)
     return -((-x) ** (1.0 / 3.0))
-
-
-def r_isco_unguarded(a):
-    z1 = 1.0 + cbrt(1.0 - a * a) * (cbrt(1.0 + a) + cbrt(1.0 - a))
-    z2 = math.sqrt(3.0 * a * a + z1 * z1)
-    return 3.0 + z2 - math.sqrt((3.0 - z1) * (3.0 + z1 + 2.0 * z2)), z1 - 3.0
 
 
 def r_isco(a):
@@ -89,6 +93,17 @@ def bardeen_rk4(chi0, dlnm, mult=1, cap=A_THORNE):
         k4 = dchi_dlnm(min(cap, c + h * k3))
         c = min(cap, c + h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4))
     return c
+
+
+def bardeen_exact(chi0, dlnm, cap=A_THORNE):
+    if dlnm <= 0.0 or chi0 >= cap:
+        return chi0
+    r_cap = r_isco(cap)
+    r = r_isco(chi0) * math.exp(-2.0 * dlnm)
+    if r <= r_cap:
+        return cap
+    a = math.sqrt(r) * (4.0 - math.sqrt(max(0.0, 3.0 * r - 2.0))) / 3.0
+    return min(cap, max(chi0, a))
 
 
 def bardeen_analytic(m_ratio):
@@ -166,26 +181,32 @@ def jsd_hist(p_hist, np_tot, q_hist, nq_tot):
     return max(0.0, d)
 
 
-def convolve_gauss(hist, sigma):
-    n = len(hist)
-    s = sum(hist)
-    p = [x / s for x in hist]
+def gauss_matrix(n, sigma):
     bw = 2.0 / n
     centers = [-1.0 + (i + 0.5) * bw for i in range(n)]
     inv = 1.0 / (sigma * math.sqrt(2.0 * PI))
-    out = []
-    for ci in centers:
-        tot = 0.0
-        for j, cj in enumerate(centers):
-            d = ci - cj
-            tot += p[j] * math.exp(-0.5 * (d / sigma) ** 2)
-        out.append(tot * inv * bw)
-    z = sum(out)
-    return [max(x / z, 1e-300) for x in out]
+    return [[math.exp(-0.5 * ((ci - cj) / sigma) ** 2) * inv * bw for cj in centers] for ci in centers]
+
+
+def conv_raw(hist, G):
+    return [sum(h * g for h, g in zip(hist, row)) for row in G]
+
+
+def norm_prob(vec):
+    z = sum(vec)
+    return [max(x / z, 1e-300) for x in vec]
 
 
 def kl_prob(p, q):
     return sum(a * math.log(a / b) for a, b in zip(p, q) if a > 0.0)
+
+
+def pct(arr, q):
+    s = sorted(arr)
+    idx = (len(s) - 1) * q
+    lo = int(idx)
+    hi = min(lo + 1, len(s) - 1)
+    return s[lo] + (s[hi] - s[lo]) * (idx - lo)
 
 
 def check_manifest(data_dir, manifest):
@@ -211,41 +232,41 @@ def check_manifest(data_dir, manifest):
 
 
 def check_physics(cap=A_THORNE):
-    # Schwarzschild ISCO invariants
     assert abs(r_isco(0.0) - 6.0) < 1e-14
     assert abs(e_isco(0.0) - math.sqrt(8.0 / 9.0)) < 1e-14
     assert abs(l_isco(0.0) - 2.0 * math.sqrt(3.0)) < 1e-14
     assert abs(dchi_dlnm(0.0) - math.sqrt(13.5)) < 1e-13
 
-    # Bardeen ODE vs analytic and dt/2 convergence
     max_err_an = 0.0
     max_err_dt2 = 0.0
     for dl in [0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1.0, 2.0]:
         r1 = bardeen_rk4(0.0, dl, mult=1, cap=cap)
         r2 = bardeen_rk4(0.0, dl, mult=2, cap=cap)
         an = min(cap, bardeen_analytic(math.exp(dl)))
-        e_an = abs(r1 - an)
-        e_dt2 = abs(r1 - r2)
-        if e_an > max_err_an:
-            max_err_an = e_an
-        if e_dt2 > max_err_dt2:
-            max_err_dt2 = e_dt2
+        max_err_an = max(max_err_an, abs(r1 - an))
+        max_err_dt2 = max(max_err_dt2, abs(r1 - r2))
     if max_err_an > 1e-8 or max_err_dt2 > 1e-8:
-        raise ValueError("Bardeen RK4 mismatch: err_an=%.3e err_dt2=%.3e" % (max_err_an, max_err_dt2))
-    c_cap = bardeen_rk4(0.0, math.log(math.sqrt(6.0)), mult=1, cap=cap)
+        raise ValueError("Bardeen RK4 mismatch")
+
+    max_exact_rk4 = 0.0
+    for c0 in (0.0, 1e-4, 0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99):
+        for dl in (0.0, 1e-4, 0.01, 0.05, 0.1, 0.3, 0.5, 0.8, 1.0, 1.5, 2.0):
+            rk = bardeen_rk4(c0, dl, mult=1, cap=cap)
+            ex = bardeen_exact(c0, dl, cap=cap)
+            max_exact_rk4 = max(max_exact_rk4, abs(rk - ex))
+    if max_exact_rk4 > 2e-9:
+        raise ValueError("Bardeen exact vs RK4 mismatch: %.3e" % max_exact_rk4)
+
+    c_cap = bardeen_exact(0.0, math.log(math.sqrt(6.0)), cap=cap)
     if abs(c_cap - A_THORNE) > 1e-12:
         raise ValueError("Thorne cap violated: %.6f" % c_cap)
 
-    # Confirm guarded r_isco stays finite across [0, 1e-6]
-    # Note: IEEE-754 double rounding of cbrt(1+a)+cbrt(1-a) hits neg radicand in C++ std::cbrt;
-    # check Python cbrt path as well (exact guard prevents ValueError in math.sqrt).
     for i in range(1, 5000):
         a = i * 1e-10
         r = r_isco(a)
         if not (math.isfinite(r) and 5.999 < r <= 6.0001):
-            raise ValueError("r_isco unstable near a=%.3e: %.12g" % (a, r))
+            raise ValueError("r_isco unstable near a=%.3e" % a)
 
-    # Merger remnant NR benchmarks
     mf0, cf0, vk0, er0 = merge_fit(1.0, 1.0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0)
     assert abs(cf0 - 0.68646) < 1e-4 and abs(er0 - 0.04827) < 1e-4 and vk0 == 0.0
     _, cfa, _, era = merge_fit(1.0, 1.0, (0.0, 0.0, 0.9), (0.0, 0.0, 0.9), 0.0)
@@ -254,12 +275,10 @@ def check_physics(cap=A_THORNE):
     assert abs(vmax - 3309.98) < 0.5
     _, cf05, vk05, _ = merge_fit(1.0, 0.5, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0)
     assert abs(cf05 - 0.62439) < 1e-4 and abs(vk05 - 156.71) < 0.1
-    # Test-particle limit q = 1e-6
     _, cftp, _, ertp = merge_fit(1.0, 1e-6, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0)
     assert abs(cftp / 1e-6 - 2.0 * math.sqrt(3.0)) < 1e-4
     assert abs(ertp / 1e-6 - (1.0 - math.sqrt(8.0 / 9.0))) < 1e-4
 
-    # Random bound sweep (20,000 binaries)
     rng = random.Random(20269011)
     max_vk = 0.0
     max_er = 0.0
@@ -278,7 +297,7 @@ def check_physics(cap=A_THORNE):
         p1 = math.sqrt(c1[0] * c1[0] + c1[1] * c1[1])
         p2 = math.sqrt(c2[0] * c2[0] + c2[1] * c2[1])
         chip = max(p1, (4.0 * q + 3.0) * q / (4.0 + 3.0 * q) * p2)
-        if not (0.0 < mf < 1.0 + q and 0.0 <= cf <= A_THORNE and vk >= 0.0 and er > 0.0 and er < 0.2):
+        if not (0.0 < mf < 1.0 + q and 0.0 <= cf <= A_THORNE and vk >= 0.0 and 0.0 < er < 0.2):
             raise ValueError("Remnant bound violation")
         if not (-A_THORNE <= ceff <= A_THORNE and 0.0 <= chip <= A_THORNE):
             raise ValueError("Effective spin bound violation")
@@ -287,7 +306,6 @@ def check_physics(cap=A_THORNE):
         if er > max_er:
             max_er = er
 
-    # Early-binary merger rate scaling identity (Raidal+ 2019)
     max_rate_err = 0.0
     for _ in range(2000):
         m1 = math.exp(rng.uniform(0.0, 6.0))
@@ -296,18 +314,13 @@ def check_physics(cap=A_THORNE):
         eta = m1 * m2 / (M * M)
         lhs = (eta ** (-34.0 / 37.0)) * (M ** (-32.0 / 37.0))
         rhs = (M ** (36.0 / 37.0)) * ((m1 * m2) ** (3.0 / 37.0)) / (m1 * m2)
-        rel = abs(lhs - rhs) / lhs
-        if rel > max_rate_err:
-            max_rate_err = rel
+        max_rate_err = max(max_rate_err, abs(lhs - rhs) / lhs)
     assert max_rate_err < 1e-13
-    m_test = 15.0
-    mono_val = ((2.0 * m_test) ** (36.0 / 37.0)) * ((m_test * m_test) ** (3.0 / 37.0)) / (m_test * m_test)
-    mono_exp = (2.0 ** (36.0 / 37.0)) * (m_test ** (-32.0 / 37.0))
-    assert abs(mono_val - mono_exp) / mono_exp < 1e-13
 
     return {
         "bardeen_max_err_analytic": max_err_an,
         "bardeen_max_err_dt2": max_err_dt2,
+        "bardeen_exact_vs_rk4": max_exact_rk4,
         "nr_q1_nonspin_chif": cf0,
         "nr_q1_nonspin_erad": er0,
         "nr_superkick_vmax": vmax,
@@ -330,6 +343,7 @@ def check_fixed_grid(fixed_tasks):
     max_hist_sum_rel = 0.0
     max_mean_hist_diff = 0.0
     max_jsd_diff = 0.0
+    cl_lt0_vals = []
 
     for t in range(16):
         j = fixed_tasks[t]
@@ -350,6 +364,7 @@ def check_fixed_grid(fixed_tasks):
             cl_ret_lookup[(facc, m["sigma_m"], m["spin_model"], vesc)] = (
                 m["cluster"]["retained"] / (m["cluster"]["retained"] + m["cluster"]["ejected"])
             )
+            cl_lt0_vals.append(m["cluster"]["unweighted"]["frac_chieff_lt_0"])
             for ch in ("early_binary", "cluster"):
                 cd = m[ch]
                 if cd["nan_bad"] != 0:
@@ -360,52 +375,47 @@ def check_fixed_grid(fixed_tasks):
                     n = s["n"]
                     if not (math.isfinite(n) and n > 0.0):
                         raise ValueError("Invalid n in fixed_%d %s %s" % (t, ch, wt))
-                    # Kish N_eff bounds
                     neff = s["neff_events"]
                     if not (math.isfinite(neff) and 0.0 < neff <= raw_ev * (1.0 + 1e-5)):
-                        raise ValueError("Kish N_eff bound violated in fixed_%d %s %s: %g vs %g" % (t, ch, wt, neff, raw_ev))
+                        raise ValueError("Kish N_eff bound violated in fixed_%d %s %s" % (t, ch, wt))
                     if wt == "detection_weighted":
                         ratio = neff / raw_ev
                         if ch == "early_binary" and ratio < min_neff_ratio_eb:
                             min_neff_ratio_eb = ratio
                         if ch == "cluster" and ratio < min_neff_ratio_cl:
                             min_neff_ratio_cl = ratio
-                    # Physical spin and fraction bounds
                     mc = s["mean_chieff"]
                     mac = s["mean_abs_chieff"]
                     sc = s["std_chieff"]
                     mc1 = s["mean_chi1"]
                     mq = s["mean_q"]
                     if not (-A_THORNE <= mc <= A_THORNE and 0.0 <= mac <= A_THORNE and abs(mc) <= mac + 1e-6):
-                        raise ValueError("chi_eff moment bound violated in fixed_%d %s %s" % (t, ch, wt))
+                        raise ValueError("chi_eff moment bound violated")
                     if not (0.0 <= sc <= 1.0 and 0.0 <= mc1 <= A_THORNE and 0.0 < mq <= 1.0):
-                        raise ValueError("std/chi1/q bound violated in fixed_%d %s %s" % (t, ch, wt))
+                        raise ValueError("std/chi1/q bound violated")
                     fg = s["frac_chieff_gt_0.1"]
                     fl5 = s["frac_chieff_lt_-0.05"]
                     fl0 = s["frac_chieff_lt_0"]
                     fc5 = s["frac_chi1_gt_0.5"]
                     if not (0.0 <= fg <= 1.0 and 0.0 <= fl5 <= fl0 + 1e-6 and fl0 <= 1.0 and 0.0 <= fc5 <= 1.0):
-                        raise ValueError("Fraction ordering/bound violated in fixed_%d %s %s" % (t, ch, wt))
-                    # Histogram sum conservation
+                        raise ValueError("Fraction ordering/bound violated")
                     for hk in ("hist_chieff", "hist_chi1", "hist_chi2", "hist_chip", "gen_primary", "count_vs_logMtot"):
                         h = s[hk]
                         if any(not math.isfinite(x) or x < 0.0 for x in h):
                             raise ValueError("Invalid bin in %s" % hk)
                         rel = abs(sum(h) - n) / n
                         if rel > 1e-4:
-                            raise ValueError("Histogram sum mismatch %s in fixed_%d %s %s: rel=%.3e" % (hk, t, ch, wt, rel))
+                            raise ValueError("Histogram sum mismatch %s" % hk)
                         if rel > max_hist_sum_rel:
                             max_hist_sum_rel = rel
-                    # Histogram-vs-moment consistency
                     hce = s["hist_chieff"]
                     nb = len(hce)
                     hmean = sum((-1.0 + (i + 0.5) * 2.0 / nb) * hce[i] for i in range(nb)) / n
                     md = abs(hmean - mc)
                     if md > 0.015:
-                        raise ValueError("mean_chieff vs hist mismatch in fixed_%d %s %s: %.5f vs %.5f" % (t, ch, wt, hmean, mc))
+                        raise ValueError("mean_chieff vs hist mismatch")
                     if md > max_mean_hist_diff:
                         max_mean_hist_diff = md
-                    # JSD recomputation
                     jsd_rep = s["JSD_chieff_vs_m001"]
                     if not (0.0 <= jsd_rep <= math.log(2.0) + 1e-6):
                         raise ValueError("JSD out of [0, ln 2]")
@@ -414,26 +424,22 @@ def check_fixed_grid(fixed_tasks):
                     jsd_calc = jsd_hist(hce, n, base[ch][wt]["hist_chieff"], base[ch][wt]["n"])
                     jd = abs(jsd_calc - jsd_rep)
                     if jd > 2e-4:
-                        raise ValueError("JSD mismatch in fixed_%d %s %s: %.6f vs %.6f" % (t, ch, wt, jsd_calc, jsd_rep))
+                        raise ValueError("JSD mismatch")
                     if jd > max_jsd_diff:
                         max_jsd_diff = jd
-                    # Zero-accretion symmetry check (unweighted)
                     if facc == 0.0 and wt == "unweighted" and abs(mc) > 0.01:
-                        raise ValueError("facc=0 symmetry violated in fixed_%d %s: %.5f" % (t, ch, mc))
+                        raise ValueError("facc=0 symmetry violated")
             eb_lookup[(facc, m["sigma_m"], m["spin_model"], vesc)] = m["early_binary"]["unweighted"]["mean_chieff"]
 
-    # Monotonicity checks
     for sig in SIGMAS:
         for sp in SPIN_MODELS:
-            # EB mean_chieff increases strictly with facc at vesc=10
             vals = [eb_lookup[(fa, sig, sp, 10)] for fa in FACCS]
             if not (vals[0] < vals[1] < vals[2] < vals[3]):
-                raise ValueError("EB accretion monotonicity violated for (%g, %s): %s" % (sig, sp, vals))
-            # Cluster retention increases strictly with vesc at every facc (except facc=1, vesc=10->30 tiny/zero)
+                raise ValueError("EB accretion monotonicity violated")
             for fa in FACCS:
                 rvals = [cl_ret_lookup[(fa, sig, sp, v)] for v in VESCS]
                 if not (rvals[0] <= rvals[1] < rvals[2] < rvals[3]):
-                    raise ValueError("CL retention monotonicity violated for (%g, %s, facc=%g): %s" % (sig, sp, fa, rvals))
+                    raise ValueError("CL retention monotonicity violated")
 
     return {
         "total_raw_eb": total_raw_eb,
@@ -444,13 +450,15 @@ def check_fixed_grid(fixed_tasks):
         "max_hist_sum_rel": max_hist_sum_rel,
         "max_mean_hist_diff": max_mean_hist_diff,
         "max_jsd_diff": max_jsd_diff,
+        "cl_lt0_min": min(cl_lt0_vals),
+        "cl_lt0_max": max(cl_lt0_vals),
     }
 
 
 def check_wave5_crosscheck(fixed_tasks, wave5):
     s = wave5["summary"]
     if (s["total_configs"], s["eb_clean"], s["eb_nan"], s["cl_fully_clean"], s["cl_kl_only_nan"], s["cl_direct_nan"]) != (192, 192, 0, 99, 38, 55):
-        raise ValueError("Unexpected wave5 NaN summary: %s" % (s,))
+        raise ValueError("Unexpected wave5 NaN summary")
     max_eb_uw_ce = 0.0
     max_eb_uw_ace = 0.0
     max_eb_uw_f01 = 0.0
@@ -458,16 +466,14 @@ def check_wave5_crosscheck(fixed_tasks, wave5):
     max_cl_uw_f01 = 0.0
     overflow_frac_r10 = None
     for t in range(16):
-        fms = fixed_tasks[t]["models"]
-        wms = wave5["shards"][t]["models"]
-        for fm, wm in zip(fms, wms):
+        for fm, wm in zip(fixed_tasks[t]["models"], wave5["shards"][t]["models"]):
             feb = fm["early_binary"]["unweighted"]
             web = wm["early_binary"]["unweighted"]
             d_ce = abs(feb["mean_chieff"] - web["mean_chieff"])
             d_ace = abs(feb["mean_abs_chieff"] - web["mean_abs_chieff"])
             d_f01 = abs(feb["frac_chieff_gt_0.1"] - web["frac_chieff_gt_0.1"])
             if d_ce > 0.025 or d_ace > 0.025 or d_f01 > 0.025:
-                raise ValueError("Wave5 EB cross-check mismatch t=%d %s %g" % (t, fm["spin_model"], fm["sigma_m"]))
+                raise ValueError("Wave5 EB cross-check mismatch")
             max_eb_uw_ce = max(max_eb_uw_ce, d_ce)
             max_eb_uw_ace = max(max_eb_uw_ace, d_ace)
             max_eb_uw_f01 = max(max_eb_uw_f01, d_f01)
@@ -478,7 +484,7 @@ def check_wave5_crosscheck(fixed_tasks, wave5):
                 dc = abs(fcl["mean_chieff"] - wc_uw["mean_chieff"])
                 df = abs(fcl["frac_chieff_gt_0.1"] - wc_uw["frac_chieff_gt_0.1"])
                 if dc > 0.02 or df > 0.06:
-                    raise ValueError("Wave5 CL cross-check mismatch t=%d %s %g" % (t, fm["spin_model"], fm["sigma_m"]))
+                    raise ValueError("Wave5 CL cross-check mismatch")
                 max_cl_uw_ce = max(max_cl_uw_ce, dc)
                 max_cl_uw_f01 = max(max_cl_uw_f01, df)
             if t == 10 and fm["sigma_m"] == 0.8 and fm["spin_model"] == "maxwell_0.2":
@@ -495,36 +501,227 @@ def check_wave5_crosscheck(fixed_tasks, wave5):
     }
 
 
-def compute_noise_n3sigma(wave5, fixed_tasks):
-    out = {}
-    for sig_m in (0.4, 0.8):
-        for facc, t in ((0.0, 0), (0.1, 4), (0.3, 8), (1.0, 12)):
-            ms = [m for m in wave5["shards"][t]["models"] if m["sigma_m"] == sig_m]
-            bh = ms[0]["early_binary"]["unweighted"]["hist_chieff"]
-            bc = {s: convolve_gauss(bh, s) for s in (0.02, 0.05, 0.10)}
-            for m in ms:
-                if m["spin_model"] in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1"):
-                    h = m["early_binary"]["unweighted"]["hist_chieff"]
-                    key = "EB_sig%g_facc%g_%s" % (sig_m, facc, m["spin_model"])
-                    out[key] = {
-                        str(s): 4.5 / kl_prob(convolve_gauss(h, s), bc[s]) for s in (0.02, 0.05, 0.10)
-                    }
-    # Cluster vesc=300, sigma_m=0.4 (fixed_3, fixed_7, fixed_11, fixed_15)
-    for facc, t in ((0.0, 3), (0.1, 7), (0.3, 11), (1.0, 15)):
-        ms = [m for m in fixed_tasks[t]["models"] if m["sigma_m"] == 0.4]
-        bh = ms[0]["cluster"]["unweighted"]["hist_chieff"]
-        bc = {s: convolve_gauss(bh, s) for s in (0.02, 0.05, 0.10)}
-        for m in ms:
-            if m["spin_model"] in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1"):
-                h = m["cluster"]["unweighted"]["hist_chieff"]
-                key = "CL300_sig0.4_facc%g_%s" % (facc, m["spin_model"])
-                out[key] = {
-                    str(s): 4.5 / kl_prob(convolve_gauss(h, s), bc[s]) for s in (0.02, 0.05, 0.10)
-                }
-    return out
+def _check_uw_obj(obj, base_obj, ctx):
+    if obj["nan_bad"] != 0:
+        raise ValueError("Non-zero nan_bad in " + ctx)
+    n = obj["n"]
+    raw_ev = obj["raw_events"]
+    if not (math.isfinite(n) and n > 0.0 and raw_ev > 0):
+        raise ValueError("Invalid n/raw_events in " + ctx)
+    for hk in ("hist_chieff", "hist_chi1"):
+        h = obj[hk]
+        if any(not math.isfinite(x) or x < 0.0 for x in h):
+            raise ValueError("Invalid bin in %s %s" % (ctx, hk))
+        if abs(sum(h) - n) / n > 1e-4:
+            raise ValueError("Histogram sum mismatch in %s %s" % (ctx, hk))
+    mc = obj["mean_chieff"]
+    hce = obj["hist_chieff"]
+    nb = len(hce)
+    hmean = sum((-1.0 + (i + 0.5) * 2.0 / nb) * hce[i] for i in range(nb)) / n
+    if abs(hmean - mc) > 0.015:
+        raise ValueError("mean_chieff vs hist mismatch in " + ctx)
+    if not (0.0 <= obj["frac_chieff_lt_-0.05"] <= obj["frac_chieff_lt_0"] + 1e-6 <= 1.0 + 1e-6):
+        raise ValueError("Fraction ordering violated in " + ctx)
+    jsd_calc = jsd_hist(hce, n, base_obj["hist_chieff"], base_obj["n"])
+    if abs(jsd_calc - obj["JSD_chieff_vs_m001"]) > 2e-4:
+        raise ValueError("JSD mismatch in " + ctx)
 
 
-def run_tamper_tests(data_dir, manifest, fixed_tasks, wave5):
+def check_eb_iso_aligned(eb_data, wave5, Gs):
+    if eb_data.get("problem") != "PC-9011" or eb_data.get("solver") != "solve_rev1.cpp" or eb_data.get("mode") != "eb_compare":
+        raise ValueError("Bad eb_iso_aligned header")
+    ms = eb_data["models"]
+    if len(ms) != 56:
+        raise ValueError("Expected 56 models in eb_iso_aligned")
+    by_key = {(m["facc"], m["sigma_m"], m["label"]): m for m in ms}
+    if len(by_key) != 56:
+        raise ValueError("Duplicate keys in eb_iso_aligned")
+    max_w5_diff = 0.0
+    iso_lt0_vals = []
+    al_lt0_by_facc = {f: [] for f in FACCS}
+    n3_table = {}
+    tail_iw_tot = 0
+
+    for m in ms:
+        fa, sm, lab = m["facc"], m["sigma_m"], m["label"]
+        base = by_key[(fa, sm, "maxwell_0.01")]
+        tail_iw_tot += int(m["aligned"]["tail_iw_count"])
+        for ori in ("aligned", "isotropic"):
+            _check_uw_obj(m[ori], base[ori], "eb %g %g %s %s" % (fa, sm, lab, ori))
+        al, iso = m["aligned"], m["isotropic"]
+        if fa == 0.0:
+            if al["hist_chieff"] != iso["hist_chieff"] or abs(al["mean_chieff"] - iso["mean_chieff"]) > 1e-12:
+                raise ValueError("facc=0 aligned vs isotropic mismatch for %g %s" % (sm, lab))
+        if abs(iso["mean_chieff"]) > 0.01:
+            raise ValueError("Isotropic symmetry violated for %g %g %s: %.5f" % (fa, sm, lab, iso["mean_chieff"]))
+        if not (0.495 < iso["frac_chieff_lt_0"] < 0.505):
+            raise ValueError("Isotropic frac_chieff_lt_0 out of bounds for %g %g %s" % (fa, sm, lab))
+        if lab != "maxwell_0.01_null":
+            iso_lt0_vals.append(iso["frac_chieff_lt_0"])
+            al_lt0_by_facc[fa].append(al["frac_chieff_lt_0"])
+        if fa == 0.3 and sm == 0.4 and lab != "maxwell_0.01_null":
+            if al["mean_chieff"] < 0.46 or al["frac_chieff_lt_0"] > 0.002:
+                raise ValueError("Aligned facc=0.3 bound failed")
+        if fa == 1.0 and sm == 0.4 and lab != "maxwell_0.01_null":
+            if al["mean_chieff"] < 0.89 or al["frac_chieff_lt_0"] > 0.001:
+                raise ValueError("Aligned facc=1.0 bound failed")
+
+    # Cross-check aligned EB against high-precision wave5 digest
+    for fa, t in ((0.0, 0), (0.1, 4), (0.3, 8), (1.0, 12)):
+        for sm in (0.4, 0.8):
+            wmap = {m["spin_model"]: m["early_binary"]["unweighted"] for m in wave5["shards"][t]["models"] if m["sigma_m"] == sm}
+            for sp, web in wmap.items():
+                d_ce = abs(by_key[(fa, sm, sp)]["aligned"]["mean_chieff"] - web["mean_chieff"])
+                if d_ce > 0.005:
+                    raise ValueError("eb_iso_aligned aligned vs wave5 mismatch: %g %g %s %.5f" % (fa, sm, sp, d_ce))
+                max_w5_diff = max(max_w5_diff, d_ce)
+
+    # Compute noise-convolved N_3sigma for sigma_m = 0.4 (aligned, isotropic, and null)
+    for fa in FACCS:
+        b_al = {s: norm_prob(conv_raw(by_key[(fa, 0.4, "maxwell_0.01")]["aligned"]["hist_chieff"], Gs[s])) for s in SIGMA_MEAS}
+        b_is = {s: norm_prob(conv_raw(by_key[(fa, 0.4, "maxwell_0.01")]["isotropic"]["hist_chieff"], Gs[s])) for s in SIGMA_MEAS}
+        for lab in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1", "maxwell_0.01_null"):
+            m = by_key[(fa, 0.4, lab)]
+            n3_table[("aligned", fa, lab)] = {
+                s: 4.5 / kl_prob(norm_prob(conv_raw(m["aligned"]["hist_chieff"], Gs[s])), b_al[s]) for s in SIGMA_MEAS
+            }
+            n3_table[("isotropic", fa, lab)] = {
+                s: 4.5 / kl_prob(norm_prob(conv_raw(m["isotropic"]["hist_chieff"], Gs[s])), b_is[s]) for s in SIGMA_MEAS
+            }
+
+    # Verify isotropic shift at facc=0.3, maxwell_0.05, sigma_meas=0.05 (> 10x aligned)
+    if n3_table[("isotropic", 0.3, "maxwell_0.05")][0.05] < 10.0 * n3_table[("aligned", 0.3, "maxwell_0.05")][0.05]:
+        raise ValueError("Expected isotropic facc=0.3 maxwell_0.05 N_3sigma >> aligned")
+
+    return {
+        "max_wave5_aligned_diff": max_w5_diff,
+        "tail_iw_total": tail_iw_tot,
+        "iso_lt0_min": min(iso_lt0_vals),
+        "iso_lt0_max": max(iso_lt0_vals),
+        "al_lt0_ranges": {f: (min(v), max(v)) for f, v in al_lt0_by_facc.items()},
+        "n3_table": n3_table,
+    }
+
+
+def classify_kl_row(kl_obs, kl_boot_lo, kl_boot_hi, kl_null_p95):
+    resolved = (kl_obs > NULL_MULT_GATE * kl_null_p95) and (kl_boot_lo > kl_null_p95)
+    if resolved:
+        return {
+            "status": "RESOLVED",
+            "n3_obs": 4.5 / kl_obs,
+            "n3_lo": 4.5 / kl_boot_hi,
+            "n3_hi": 4.5 / kl_boot_lo,
+            "ratio_obs_null95": kl_obs / kl_null_p95,
+        }
+    upper_kl = max(kl_boot_hi, kl_null_p95)
+    return {
+        "status": "LOWER_LIMIT_ONLY",
+        "n3_obs": 4.5 / kl_obs,
+        "n3_lower_limit": 4.5 / upper_kl,
+        "ratio_obs_null95": kl_obs / kl_null_p95,
+    }
+
+
+def check_cluster_conv(cl_data, expected_facc, Gs):
+    if cl_data.get("problem") != "PC-9011" or cl_data.get("solver") != "solve_rev1.cpp" or cl_data.get("mode") != "cluster_conv":
+        raise ValueError("Bad cluster_conv header")
+    if cl_data["vesc_kms"] != 300 or cl_data["facc"] != expected_facc or cl_data["sigma_m"] != 0.4:
+        raise ValueError("Unexpected cluster_conv params")
+    M = cl_data["clusters_per_model"]
+    K = cl_data["nblocks"]
+    if M != 8192 or K != 128 or cl_data["clusters_per_block"] != 64:
+        raise ValueError("Unexpected cluster_conv M/K")
+    ms = cl_data["models"]
+    if len(ms) != 6:
+        raise ValueError("Expected 6 models in cluster_conv")
+    by_lab = {m["label"]: m for m in ms}
+    req = ("maxwell_0.01", "maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1", "maxwell_0.01_null")
+    if tuple(sorted(by_lab.keys())) != tuple(sorted(req)):
+        raise ValueError("Missing labels in cluster_conv")
+
+    total_raw = 0
+    for lab in req:
+        m = by_lab[lab]
+        if m["clusters"] != M:
+            raise ValueError("Cluster count mismatch for " + lab)
+        _check_uw_obj(m["summary"], by_lab["maxwell_0.01"]["summary"], "cl_conv facc=%g %s" % (expected_facc, lab))
+        if abs(m["summary"]["mean_chieff"]) > 0.01:
+            raise ValueError("Cluster symmetry violated for " + lab)
+        if not (0.495 < m["summary"]["frac_chieff_lt_0"] < 0.505):
+            raise ValueError("Cluster frac_chieff_lt_0 out of bounds for " + lab)
+        bns = m["block_n"]
+        bhs = m["block_hist_chieff"]
+        if len(bns) != K or len(bhs) != K:
+            raise ValueError("Block count mismatch for " + lab)
+        col_sum = [0.0] * 100
+        for bn, bh in zip(bns, bhs):
+            if len(bh) != 100 or any(x < 0 for x in bh):
+                raise ValueError("Bad block histogram for " + lab)
+            if abs(sum(bh) - bn) > 1e-6:
+                raise ValueError("Block sum mismatch for " + lab)
+            for j, x in enumerate(bh):
+                col_sum[j] += x
+        for j, (a, b) in enumerate(zip(col_sum, m["summary"]["hist_chieff"])):
+            if abs(a - b) > 1e-6:
+                raise ValueError("Block sum != total hist bin %d for %s" % (j, lab))
+        total_raw += int(m["summary"]["raw_events"])
+
+    # Whole-cluster bootstrap & disjoint-half same-model null (deterministic)
+    rng = random.Random(20269011 + int(round(expected_facc * 100)))
+    results = {}
+    null_info = {}
+    # Pre-generate shared permutation and bootstrap index tables for speed & exact determinism
+    perms = []
+    for _ in range(NULL_PERM_B):
+        p = list(range(2 * K))
+        rng.shuffle(p)
+        perms.append((p[:K], p[K:]))
+    boots = [([rng.randrange(K) for _ in range(K)], [rng.randrange(K) for _ in range(K)]) for _ in range(BOOT_B)]
+
+    def sum_norm(vecs, idxs):
+        tot = [sum(col) for col in zip(*(vecs[i] for i in idxs))]
+        z = sum(tot)
+        return [max(x / z, 1e-300) for x in tot]
+
+    all_idx = list(range(K))
+    for s in SIGMA_MEAS:
+        G = Gs[s]
+        bconv = {lab: [conv_raw(bh, G) for bh in by_lab[lab]["block_hist_chieff"]] for lab in req}
+        p_b0 = sum_norm(bconv["maxwell_0.01"], all_idx)
+        p_b1 = sum_norm(bconv["maxwell_0.01_null"], all_idx)
+        kl_null_direct = kl_prob(p_b1, p_b0)
+        pooled = bconv["maxwell_0.01"] + bconv["maxwell_0.01_null"]
+        null_kls = [kl_prob(sum_norm(pooled, ib), sum_norm(pooled, ia)) for ia, ib in perms]
+        null_med = pct(null_kls, 0.50)
+        null_p95 = pct(null_kls, 0.95)
+        null_info[s] = {
+            "kl_direct": kl_null_direct,
+            "n3_direct": 4.5 / kl_null_direct,
+            "kl_perm_med": null_med,
+            "kl_perm_p95": null_p95,
+            "n3_perm_p95": 4.5 / null_p95,
+        }
+        for lab in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1"):
+            p_m = sum_norm(bconv[lab], all_idx)
+            kl_obs = kl_prob(p_m, p_b0)
+            bkls = [kl_prob(sum_norm(bconv[lab], ia), sum_norm(bconv["maxwell_0.01"], ib)) for ia, ib in boots]
+            kl_lo, kl_hi = pct(bkls, 0.025), pct(bkls, 0.975)
+            row = classify_kl_row(kl_obs, kl_lo, kl_hi, null_p95)
+            row["kl_obs"] = kl_obs
+            row["kl_lo"] = kl_lo
+            row["kl_hi"] = kl_hi
+            results[(lab, s)] = row
+
+    return {
+        "total_raw": total_raw,
+        "m001_raw": int(by_lab["maxwell_0.01"]["summary"]["raw_events"]),
+        "null_raw": int(by_lab["maxwell_0.01_null"]["summary"]["raw_events"]),
+        "null_info": null_info,
+        "results": results,
+    }
+
+
+def run_tamper_tests(data_dir, manifest, fixed_tasks, wave5, eb_data, cl1_data, Gs):
     def expect_fail(name, fn):
         try:
             fn()
@@ -596,6 +793,35 @@ def run_tamper_tests(data_dir, manifest, fixed_tasks, wave5):
         check_wave5_crosscheck(fixed_tasks, w)
     tests.append(("wave5_hpc_crosscheck_mismatch", t10))
 
+    def t11():
+        eb = copy.deepcopy(eb_data)
+        for m in eb["models"]:
+            if m["facc"] == 0.3 and m["sigma_m"] == 0.4 and m["label"] == "maxwell_0.05":
+                m["isotropic"]["mean_chieff"] = 0.08
+        check_eb_iso_aligned(eb, wave5, Gs)
+    tests.append(("eb_isotropic_symmetry_violation", t11))
+
+    def t12():
+        eb = copy.deepcopy(eb_data)
+        for m in eb["models"]:
+            if m["facc"] == 0.0 and m["sigma_m"] == 0.4 and m["label"] == "maxwell_0.05":
+                m["isotropic"]["hist_chieff"][50] += 10.0
+        check_eb_iso_aligned(eb, wave5, Gs)
+    tests.append(("eb_facc0_al_iso_mismatch", t12))
+
+    def t13():
+        # Null threshold gate must reject calling an unresolved signal RESOLVED
+        r = classify_kl_row(kl_obs=1.2e-4, kl_boot_lo=0.9e-4, kl_boot_hi=2.5e-4, kl_null_p95=1.0e-4)
+        if r["status"] != "RESOLVED":
+            raise ValueError("Correctly gated as LOWER_LIMIT_ONLY")
+    tests.append(("cluster_null_threshold_gate", t13))
+
+    def t14():
+        cl = copy.deepcopy(cl1_data)
+        cl["models"][0]["block_hist_chieff"][0][50] += 1000
+        check_cluster_conv(cl, 1.0, Gs)
+    tests.append(("cluster_conv_block_sum_mismatch", t14))
+
     passed = 0
     for name, fn in tests:
         if expect_fail(name, fn):
@@ -613,29 +839,37 @@ def main():
     for t in range(16):
         raw = gzip.decompress(open(os.path.join(data_dir, "fixed_%d.json.gz" % t), "rb").read()).decode("utf-8")
         fixed_tasks.append(strict_json_loads(raw))
-    wave5_raw = gzip.decompress(open(os.path.join(data_dir, "wave5_digest.json.gz"), "rb").read()).decode("utf-8")
-    wave5 = strict_json_loads(wave5_raw)
+    wave5 = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "wave5_digest.json.gz"), "rb").read()).decode("utf-8"))
+    eb_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "eb_iso_aligned.json.gz"), "rb").read()).decode("utf-8"))
+    cl0_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "cluster_conv_facc0.json.gz"), "rb").read()).decode("utf-8"))
+    cl1_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "cluster_conv_facc1.json.gz"), "rb").read()).decode("utf-8"))
 
-    # Confirm solve_fixed.cpp contains the IEEE-754 cbrt guard and solve.cpp does not
     s_orig = gzip.decompress(open(os.path.join(data_dir, "solve.cpp.gz"), "rb").read()).decode("utf-8")
     s_fix = gzip.decompress(open(os.path.join(data_dir, "solve_fixed.cpp.gz"), "rb").read()).decode("utf-8")
-    assert "std::sqrt((3 - z1)" in s_orig and "std::max(0.0, (3 - z1)" in s_fix
+    s_rev1 = gzip.decompress(open(os.path.join(data_dir, "solve_rev1.cpp.gz"), "rb").read()).decode("utf-8")
+    assert "std::sqrt((3 - z1)" in s_orig
+    assert "std::max(0.0, (3 - z1)" in s_fix
+    assert "std::max(0.0, (3 - z1)" in s_rev1
+    assert "(!isotropic && al1)" in s_rev1
 
+    Gs = {s: gauss_matrix(100, s) for s in SIGMA_MEAS}
     phys = check_physics()
     grid = check_fixed_grid(fixed_tasks)
     xchk = check_wave5_crosscheck(fixed_tasks, wave5)
-    n3 = compute_noise_n3sigma(wave5, fixed_tasks)
-    t_pass, t_tot, t_names = run_tamper_tests(data_dir, manifest, fixed_tasks, wave5)
+    eb_res = check_eb_iso_aligned(eb_data, wave5, Gs)
+    cl0_res = check_cluster_conv(cl0_data, 0.0, Gs)
+    cl1_res = check_cluster_conv(cl1_data, 1.0, Gs)
+    t_pass, t_tot, t_names = run_tamper_tests(data_dir, manifest, fixed_tasks, wave5, eb_data, cl1_data, Gs)
 
     print("PC-009011 VERIFICATION: PASS")
     print("manifest_files=%d (all SHA-256 + byte lengths verified; strict RFC 8259 JSON)" % manifest["file_count"])
-    print("physics_bardeen: max_err_analytic=%.3e max_err_dt2=%.3e thorne_cap=0.998" % (
-        phys["bardeen_max_err_analytic"], phys["bardeen_max_err_dt2"]))
+    print("physics_bardeen: max_err_analytic=%.3e max_err_dt2=%.3e exact_vs_rk4=%.3e thorne_cap=0.998" % (
+        phys["bardeen_max_err_analytic"], phys["bardeen_max_err_dt2"], phys["bardeen_exact_vs_rk4"]))
     print("physics_remnant: q1_chif=%.5f q1_erad=%.5f superkick_vmax=%.2f km/s fuzz20k_max_vk=%.1f km/s fuzz20k_max_erad=%.5f" % (
         phys["nr_q1_nonspin_chif"], phys["nr_q1_nonspin_erad"], phys["nr_superkick_vmax"],
         phys["fuzz_max_vk"], phys["fuzz_max_erad"]))
     print("physics_rate_identity: max_rel_err=%.3e" % phys["rate_identity_max_rel_err"])
-    print("solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp guarded with std::max(0.0, ...)")
+    print("solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp + solve_rev1.cpp guarded; isotropic EB flag present")
     print("fixed_grid: tasks=16 configs=192 raw_eb=%d raw_cl=%d tail_iw=%d nan_bad=0" % (
         grid["total_raw_eb"], grid["total_raw_cl"], grid["tail_iw_total"]))
     print("fixed_invariants: max_hist_sum_rel=%.3e max_mean_hist_diff=%.5f max_jsd_diff=%.3e min_neff_ratio_eb_dw=%.6f min_neff_ratio_cl_dw=%.6f" % (
@@ -645,17 +879,38 @@ def main():
     print("wave5_crosscheck: max_eb_uw_ce=%.5f max_eb_uw_ace=%.5f max_eb_uw_f01=%.5f max_cl_uw_ce=%.5f max_cl_uw_f01=%.5f results10_dw_overflow_frac=%.5f" % (
         xchk["max_eb_uw_mean_chieff_diff"], xchk["max_eb_uw_mean_abs_diff"], xchk["max_eb_uw_frac01_diff"],
         xchk["max_cl_uw_mean_chieff_diff"], xchk["max_cl_uw_frac01_diff"], xchk["results10_dw_overflow_frac"]))
-    print("noise_convolved_N3sigma (sigma_meas = 0.02 / 0.05 / 0.10):")
-    for k in [
-        "EB_sig0.4_facc0_maxwell_0.05", "EB_sig0.4_facc0_maxwell_0.1", "EB_sig0.4_facc0_uniform_0_1",
-        "EB_sig0.4_facc0.1_maxwell_0.05", "EB_sig0.4_facc0.1_maxwell_0.1",
-        "EB_sig0.4_facc0.3_maxwell_0.05", "EB_sig0.4_facc0.3_maxwell_0.1",
-        "EB_sig0.4_facc1_maxwell_0.05", "EB_sig0.4_facc1_maxwell_0.1", "EB_sig0.4_facc1_uniform_0_1",
-        "CL300_sig0.4_facc0_maxwell_0.05", "CL300_sig0.4_facc0_maxwell_0.1", "CL300_sig0.4_facc0_uniform_0_1",
-        "CL300_sig0.4_facc1_maxwell_0.05", "CL300_sig0.4_facc1_maxwell_0.1", "CL300_sig0.4_facc1_uniform_0_1",
-    ]:
-        v = n3[k]
-        print("  %-32s: %.1f / %.1f / %.1f" % (k, v["0.02"], v["0.05"], v["0.1"]))
+    print("eb_iso_aligned: configs=56 trials_per_cfg=%d tail_iw=%d max_wave5_aligned_diff=%.5f" % (
+        eb_data["trials_per_config"], eb_res["tail_iw_total"], eb_res["max_wave5_aligned_diff"]))
+    print("gwtc4_frac_chieff_lt_0: CL_all=[%.4f, %.4f] EB_iso_all=[%.4f, %.4f] EB_al_facc0=[%.4f, %.4f] EB_al_facc0.1=[%.4f, %.4f] EB_al_facc0.3=[%.4f, %.4f] EB_al_facc1=[%.4f, %.4f]" % (
+        grid["cl_lt0_min"], grid["cl_lt0_max"], eb_res["iso_lt0_min"], eb_res["iso_lt0_max"],
+        eb_res["al_lt0_ranges"][0.0][0], eb_res["al_lt0_ranges"][0.0][1],
+        eb_res["al_lt0_ranges"][0.1][0], eb_res["al_lt0_ranges"][0.1][1],
+        eb_res["al_lt0_ranges"][0.3][0], eb_res["al_lt0_ranges"][0.3][1],
+        eb_res["al_lt0_ranges"][1.0][0], eb_res["al_lt0_ranges"][1.0][1]))
+    print("eb_noise_convolved_N3sigma (sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):")
+    nt = eb_res["n3_table"]
+    for ori in ("aligned", "isotropic"):
+        for fa in FACCS:
+            if ori == "isotropic" and fa == 0.0:
+                continue
+            for lab in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1", "maxwell_0.01_null"):
+                v = nt[(ori, fa, lab)]
+                print("  EB_%-9s_facc%-3g_%-17s: %.1f / %.1f / %.1f" % (ori, fa, lab, v[0.02], v[0.05], v[0.10]))
+    for tag, res in (("CL300_facc0", cl0_res), ("CL300_facc1", cl1_res)):
+        print("cluster_conv_%s (M=8192/model, K=128 blocks x 64 clusters, m001_raw=%d, null_raw=%d, B=%d):" % (
+            tag, res["m001_raw"], res["null_raw"], BOOT_B))
+        for s in SIGMA_MEAS:
+            ni = res["null_info"][s]
+            print("  sigma=%.2f NULL direct=%.0f perm_p95=%.0f (KL_direct=%.3e KL_perm_med=%.3e KL_perm_p95=%.3e)" % (
+                s, ni["n3_direct"], ni["n3_perm_p95"], ni["kl_direct"], ni["kl_perm_med"], ni["kl_perm_p95"]))
+            for lab in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1"):
+                r = res["results"][(lab, s)]
+                if r["status"] == "RESOLVED":
+                    print("    %-12s RESOLVED         N3=%.1f [%.1f, %.1f] obs/null95=%.1fx" % (
+                        lab, r["n3_obs"], r["n3_lo"], r["n3_hi"], r["ratio_obs_null95"]))
+                else:
+                    print("    %-12s LOWER_LIMIT_ONLY N3>%.1f (raw=%.1f, obs/null95=%.1fx)" % (
+                        lab, r["n3_lower_limit"], r["n3_obs"], r["ratio_obs_null95"]))
     print("tamper_tests: %d/%d rejected (%s)" % (t_pass, t_tot, ", ".join(t_names)))
 
 

@@ -3,7 +3,8 @@
   "problem_id": "PC-009011",
   "title": "Spin distribution of merging primordial black holes",
   "status": "partially_resolved",
-  "contribution_type": "solver_audit_bugfix_clean_rerun_and_gw_distinguishability_analysis",
+  "revision": "revision-1",
+  "contribution_type": "solver_audit_bugfix_clean_rerun_isotropic_eb_and_cluster_convergence_analysis",
   "bugs_found_and_fixed": {
     "ieee754_cbrt_nan_in_r_isco_and_merge_fit": {
       "severity": "critical",
@@ -16,68 +17,230 @@
     },
     "early_binary_wref_tail_cap": {
       "severity": "minor",
-      "fix": "Exact importance weight wr/wref applied whenever wr > wref (18 tail events caught across fixed_0..15)"
+      "fix": "Exact importance weight wr/wref applied whenever wr > wref (18 events in fixed_0..15; 226 in eb_iso_aligned)"
     },
     "neff_events_detection_weighted": {
       "severity": "moderate",
-      "fix": "True Kish N_eff = (sum w)^2 / (sum w^2) instead of printing unweighted A.n[0]"
+      "fix": "True Kish N_eff = (sum w)^2 / (sum w^2) instead of unweighted A.n[0]"
     },
     "raw_kl_eps05_divergence": {
       "severity": "moderate",
-      "fix": "Added bounded JSD in solve_fixed.cpp and Gaussian-noise-convolved KL in verify.py"
+      "fix": "Bounded JSD plus Gaussian-noise-convolved KL and same-model null gating in verify.py"
     },
     "untruncated_M22_heavy_tail_collapse_flagged": {
       "severity": "diagnostic",
       "min_neff_ratio_eb_dw": 0.000254,
       "min_neff_ratio_cl_dw": 0.000279,
       "wave5_results10_dw_overflow_frac": 0.99447
+    },
+    "revision1_review_corrections": {
+      "cluster_64_underconverged_withdrawn": true,
+      "gwtc4_definition_mismatch_and_skew_sign_fixed": true,
+      "isotropic_early_binary_variant_added": true
     }
   },
   "physics_checks": {
     "bardeen_max_err_analytic": 6.082e-10,
     "bardeen_max_err_dt2": 5.706e-10,
+    "bardeen_exact_vs_rk4": 1.512e-09,
     "thorne_cap": 0.998,
     "nr_q1_nonspin_chif": 0.68646,
     "nr_q1_nonspin_erad": 0.04827,
     "nr_superkick_vmax_kms": 3309.98,
     "rate_identity_max_rel_err": 8.976e-16
   },
-  "fixed_grid": {
-    "tasks": 16,
-    "configs": 192,
-    "raw_early_binaries": 3910993,
-    "raw_cluster_mergers": 31853385,
-    "tail_iw_events": 18,
-    "nan_bad": 0,
-    "thread_determinism_omp4_vs_omp8": true
+  "eb_iso_aligned_sig0.4": {
+    "trials_per_config": 20000000,
+    "max_wave5_aligned_diff": 0.00071,
+    "aligned_N3sigma": {
+      "facc0_maxwell_0.05": {
+        "0.02": 6.8,
+        "0.05": 99.1,
+        "0.10": 1230.0
+      },
+      "facc0_maxwell_0.1": {
+        "0.02": 1.1,
+        "0.05": 9.7,
+        "0.10": 87.4
+      },
+      "facc0_uniform_0_1": {
+        "0.02": 0.1,
+        "0.05": 0.5,
+        "0.10": 2.3
+      },
+      "facc0.1_maxwell_0.05": {
+        "0.02": 34.7,
+        "0.05": 57.0,
+        "0.10": 126.8
+      },
+      "facc0.3_maxwell_0.05": {
+        "0.02": 61.0,
+        "0.05": 75.7,
+        "0.10": 123.9
+      },
+      "facc0.3_maxwell_0.1": {
+        "0.02": 13.5,
+        "0.05": 16.2,
+        "0.10": 25.4
+      },
+      "facc1_maxwell_0.05": {
+        "0.02": 505.4,
+        "0.05": 656.8,
+        "0.10": 1222.2
+      },
+      "facc1_maxwell_0.1": {
+        "0.02": 99.5,
+        "0.05": 133.7,
+        "0.10": 257.6
+      },
+      "facc1_uniform_0_1": {
+        "0.02": 11.5,
+        "0.05": 18.7,
+        "0.10": 40.9
+      }
+    },
+    "isotropic_N3sigma": {
+      "facc0.1_maxwell_0.05": {
+        "0.02": 89.0,
+        "0.05": 132.1,
+        "0.10": 344.0
+      },
+      "facc0.3_maxwell_0.05": {
+        "0.02": 846.5,
+        "0.05": 940.2,
+        "0.10": 1286.6
+      },
+      "facc0.3_maxwell_0.1": {
+        "0.02": 164.4,
+        "0.05": 181.3,
+        "0.10": 244.7
+      },
+      "facc0.3_uniform_0_1": {
+        "0.02": 15.8,
+        "0.05": 17.2,
+        "0.10": 22.4
+      },
+      "facc1_maxwell_0.05": {
+        "0.02": 22092.9,
+        "0.05": 27290.7,
+        "0.10": 37113.6
+      },
+      "facc1_maxwell_0.1": {
+        "0.02": 6581.5,
+        "0.05": 7435.0,
+        "0.10": 9649.8
+      },
+      "facc1_maxwell_0.2": {
+        "0.02": 1618.6,
+        "0.05": 1833.1,
+        "0.10": 2471.8
+      },
+      "facc1_uniform_0_1": {
+        "0.02": 782.7,
+        "0.05": 928.9,
+        "0.10": 1318.1
+      }
+    }
   },
-  "wave5_crosscheck": {
-    "max_eb_uw_mean_chieff_diff": 0.00752,
-    "max_eb_uw_mean_abs_diff": 0.00552,
-    "max_eb_uw_frac01_diff": 0.00707,
-    "max_cl_uw_mean_chieff_diff": 0.00432,
-    "max_cl_uw_frac01_diff": 0.03659
+  "cluster_conv_vesc300_sig0.4": {
+    "clusters_per_model": 8192,
+    "nblocks": 128,
+    "clusters_per_block": 64,
+    "bootstrap_B": 500,
+    "null_perm_B": 500,
+    "resolution_gate": "KL_obs > 3 * KL_perm_null_p95 and KL_boot_p2.5 > KL_perm_null_p95",
+    "facc0_perm_null_p95_N3sigma": {
+      "0.02": 48426,
+      "0.05": 80477,
+      "0.10": 122545
+    },
+    "facc0_results": {
+      "maxwell_0.05": {
+        "0.02": "156.0 [147.4, 162.7]",
+        "0.05": "1570.3 [1417.1, 1713.2]",
+        "0.10": "18667.7 [10886.2, 27469.0]"
+      },
+      "maxwell_0.1": {
+        "0.02": "53.1 [51.2, 55.2]",
+        "0.05": "232.8 [222.3, 243.5]",
+        "0.10": "2402.2 [2264.6, 2504.7]"
+      },
+      "maxwell_0.2": {
+        "0.02": "29.4 [28.4, 30.6]",
+        "0.05": "65.7 [62.6, 69.3]",
+        "0.10": "303.7 [281.7, 329.8]"
+      },
+      "uniform_0_1": {
+        "0.02": "20.6 [19.7, 21.4]",
+        "0.05": "31.9 [30.3, 33.6]",
+        "0.10": "62.4 [59.0, 66.2]"
+      }
+    },
+    "facc1_perm_null_p95_N3sigma": {
+      "0.02": 16954,
+      "0.05": 21318,
+      "0.10": 34040
+    },
+    "facc1_results": {
+      "maxwell_0.05": {
+        "0.02": ">9154.7",
+        "0.05": ">12162.6",
+        "0.10": ">21064.9"
+      },
+      "maxwell_0.1": {
+        "0.02": ">5306.1",
+        "0.05": ">6898.3",
+        "0.10": ">12075.8"
+      },
+      "maxwell_0.2": {
+        "0.02": "3170.4 [2478.5, 3314.8]",
+        "0.05": "3714.3 [2840.2, 3941.8]",
+        "0.10": "5524.5 [3865.2, 6230.7]"
+      },
+      "uniform_0_1": {
+        "0.02": "1760.2 [1400.7, 1834.3]",
+        "0.05": "2116.9 [1635.5, 2242.9]",
+        "0.10": "3229.2 [2293.5, 3657.6]"
+      }
+    }
   },
-  "noise_convolved_N3sigma_sig0.4": {
-    "EB_facc0_maxwell_0.05": {"0.02": 6.8, "0.05": 99.3, "0.10": 1232.5},
-    "EB_facc0_maxwell_0.1": {"0.02": 1.1, "0.05": 9.7, "0.10": 87.5},
-    "EB_facc0_uniform_0_1": {"0.02": 0.1, "0.05": 0.5, "0.10": 2.3},
-    "EB_facc1_maxwell_0.05": {"0.02": 509.0, "0.05": 665.3, "0.10": 1240.9},
-    "EB_facc1_maxwell_0.1": {"0.02": 100.5, "0.05": 135.2, "0.10": 260.7},
-    "EB_facc1_uniform_0_1": {"0.02": 11.4, "0.05": 18.6, "0.10": 40.9},
-    "CL300_facc0_maxwell_0.05": {"0.02": 156.7, "0.05": 1883.3, "0.10": 35386.4},
-    "CL300_facc0_maxwell_0.1": {"0.02": 51.3, "0.05": 225.4, "0.10": 2287.4},
-    "CL300_facc0_uniform_0_1": {"0.02": 20.2, "0.05": 31.6, "0.10": 61.6},
-    "CL300_facc1_maxwell_0.05": {"0.02": 3009.4, "0.05": 5247.6, "0.10": 7688.6},
-    "CL300_facc1_maxwell_0.1": {"0.02": 5231.1, "0.05": 8255.9, "0.10": 13793.6},
-    "CL300_facc1_uniform_0_1": {"0.02": 286.8, "0.05": 356.3, "0.10": 584.8}
+  "gwtc4_frac_chieff_lt_0": {
+    "published_range": [
+      0.24,
+      0.42
+    ],
+    "published_skew_epsilon_lt_0": "positive skew (99.3% credibility)",
+    "cluster_all": [
+      0.4947,
+      0.5044
+    ],
+    "eb_isotropic_all": [
+      0.4991,
+      0.5013
+    ],
+    "eb_aligned_facc0": [
+      0.4992,
+      0.5013
+    ],
+    "eb_aligned_facc0.1": [
+      0.1576,
+      0.1885
+    ],
+    "eb_aligned_facc0.3": [
+      0.0,
+      0.0112
+    ],
+    "eb_aligned_facc1": [
+      0.0,
+      0.0
+    ]
   },
   "verification": {
     "command": "PYTHONDONTWRITEBYTECODE=1 sh verify.sh",
-    "check_output_sha256": "49c16445fc47e32efc4002c41fdec1a423e970d6456bd9da7f50d2fcac48514b",
     "byte_identical_two_runs": true,
-    "tamper_tests_rejected": 10,
-    "tamper_tests_total": 10
+    "tamper_tests_rejected": 14,
+    "tamper_tests_total": 14,
+    "check_output_sha256": "29037d1e7834385b620740f725b5d675f535cf57e0f823b633739a7daf7632c4"
   },
   "references": [
     "https://doi.org/10.1038/226064a0",

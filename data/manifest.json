@@ -1,7 +1,25 @@
 {
   "compression": "gzip -9 -n (mtime=0)",
-  "file_count": 20,
+  "file_count": 24,
   "files": {
+    "cluster_conv_facc0.json.gz": {
+      "compressed_bytes": 94142,
+      "compressed_sha256": "56df13df73466351773cf9dd7eec5edd0dd6c8fbfd96902436e55377d339d468",
+      "uncompressed_bytes": 261782,
+      "uncompressed_sha256": "79a1cd6086b6d52f79ad82c6c6d3d69d18627da00931dd80b6eace0a06268434"
+    },
+    "cluster_conv_facc1.json.gz": {
+      "compressed_bytes": 124499,
+      "compressed_sha256": "a55f39d69778929801b62ab9d8e651ac2b09c3cd51e0004ae5cdb43937ebd79e",
+      "uncompressed_bytes": 310550,
+      "uncompressed_sha256": "a52b83079f21ac6f9ac6bf141a48fe4da061423ddb98da73d5a23d92bcd1ff3b"
+    },
+    "eb_iso_aligned.json.gz": {
+      "compressed_bytes": 36304,
+      "compressed_sha256": "435566c0219b447c4100e61f0081ac2646dbffcf6e36ee903cbf5205ce40a692",
+      "uncompressed_bytes": 121695,
+      "uncompressed_sha256": "b0e2ff65465706eca754b72d6242e319e78c0c1eae20660a5504b932629d23f8"
+    },
     "fixed_0.json.gz": {
       "compressed_bytes": 42322,
       "compressed_sha256": "6c39cf16cad15b65933d3f2b6fdd846001b98de6016ba32061f8f3430673f886",
@@ -115,6 +133,12 @@
       "compressed_sha256": "8e48f12b1b68f0ff102597b1a76450887b8324a035f1f574c8d07f8be17cb34b",
       "uncompressed_bytes": 24379,
       "uncompressed_sha256": "b79f6362a9fab75b2b7c1a5e2c37074ed22e9c79d22604a61cf94a124e681b67"
+    },
+    "solve_rev1.cpp.gz": {
+      "compressed_bytes": 7354,
+      "compressed_sha256": "7140d0f4c6ea83da07b09d24e636e46b695d2b06a8dc3aa89357cd44ba679ba1",
+      "uncompressed_bytes": 23956,
+      "uncompressed_sha256": "a6a2bc4b64dd8866c6b0daa7f76b7e2ca82e8e47783155bf51970f95d0a3878c"
     },
     "wave5_digest.json.gz": {
       "compressed_bytes": 631499,

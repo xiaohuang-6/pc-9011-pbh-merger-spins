@@ -1,28 +1,81 @@
 PC-009011 VERIFICATION: PASS
-manifest_files=20 (all SHA-256 + byte lengths verified; strict RFC 8259 JSON)
-physics_bardeen: max_err_analytic=6.082e-10 max_err_dt2=5.706e-10 thorne_cap=0.998
+manifest_files=24 (all SHA-256 + byte lengths verified; strict RFC 8259 JSON)
+physics_bardeen: max_err_analytic=6.082e-10 max_err_dt2=5.706e-10 exact_vs_rk4=1.512e-09 thorne_cap=0.998
 physics_remnant: q1_chif=0.68646 q1_erad=0.04827 superkick_vmax=3309.98 km/s fuzz20k_max_vk=3127.0 km/s fuzz20k_max_erad=0.08938
 physics_rate_identity: max_rel_err=8.976e-16
-solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp guarded with std::max(0.0, ...)
+solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp + solve_rev1.cpp guarded; isotropic EB flag present
 fixed_grid: tasks=16 configs=192 raw_eb=3910993 raw_cl=31853385 tail_iw=18 nan_bad=0
 fixed_invariants: max_hist_sum_rel=7.887e-08 max_mean_hist_diff=0.00670 max_jsd_diff=4.976e-07 min_neff_ratio_eb_dw=0.000254 min_neff_ratio_cl_dw=0.000279
 wave5_audit: eb_clean=192/192 cl_fully_clean=99/192 cl_kl_only_nan=38/192 cl_direct_nan=55/192
 wave5_crosscheck: max_eb_uw_ce=0.00752 max_eb_uw_ace=0.00552 max_eb_uw_f01=0.00707 max_cl_uw_ce=0.00432 max_cl_uw_f01=0.03659 results10_dw_overflow_frac=0.99447
-noise_convolved_N3sigma (sigma_meas = 0.02 / 0.05 / 0.10):
-  EB_sig0.4_facc0_maxwell_0.05    : 6.8 / 99.3 / 1232.5
-  EB_sig0.4_facc0_maxwell_0.1     : 1.1 / 9.7 / 87.5
-  EB_sig0.4_facc0_uniform_0_1     : 0.1 / 0.5 / 2.3
-  EB_sig0.4_facc0.1_maxwell_0.05  : 34.2 / 56.1 / 124.9
-  EB_sig0.4_facc0.1_maxwell_0.1   : 6.8 / 11.1 / 23.5
-  EB_sig0.4_facc0.3_maxwell_0.05  : 60.5 / 75.2 / 123.1
-  EB_sig0.4_facc0.3_maxwell_0.1   : 13.5 / 16.1 / 25.3
-  EB_sig0.4_facc1_maxwell_0.05    : 509.0 / 665.3 / 1240.9
-  EB_sig0.4_facc1_maxwell_0.1     : 100.5 / 135.2 / 260.7
-  EB_sig0.4_facc1_uniform_0_1     : 11.4 / 18.6 / 40.9
-  CL300_sig0.4_facc0_maxwell_0.05 : 156.7 / 1883.3 / 35386.4
-  CL300_sig0.4_facc0_maxwell_0.1  : 51.3 / 225.4 / 2287.4
-  CL300_sig0.4_facc0_uniform_0_1  : 20.2 / 31.6 / 61.6
-  CL300_sig0.4_facc1_maxwell_0.05 : 3009.4 / 5247.6 / 7688.6
-  CL300_sig0.4_facc1_maxwell_0.1  : 5231.1 / 8255.9 / 13793.6
-  CL300_sig0.4_facc1_uniform_0_1  : 286.8 / 356.3 / 584.8
-tamper_tests: 10/10 rejected (manifest_sha256_corrupt, mean_chieff_hist_mismatch, fraction_ordering_violation, hist_sum_conservation_break, kish_neff_bound_violation, jsd_recomputation_mismatch, strict_rfc8259_nan_reject, cluster_retention_monotonicity, thorne_spin_bound_violation, wave5_hpc_crosscheck_mismatch)
+eb_iso_aligned: configs=56 trials_per_cfg=20000000 tail_iw=226 max_wave5_aligned_diff=0.00071
+gwtc4_frac_chieff_lt_0: CL_all=[0.4947, 0.5044] EB_iso_all=[0.4991, 0.5013] EB_al_facc0=[0.4992, 0.5013] EB_al_facc0.1=[0.1576, 0.1885] EB_al_facc0.3=[0.0000, 0.0112] EB_al_facc1=[0.0000, 0.0000]
+eb_noise_convolved_N3sigma (sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):
+  EB_aligned  _facc0  _maxwell_0.05     : 6.8 / 99.1 / 1230.0
+  EB_aligned  _facc0  _maxwell_0.1      : 1.1 / 9.7 / 87.4
+  EB_aligned  _facc0  _maxwell_0.2      : 0.2 / 1.5 / 9.2
+  EB_aligned  _facc0  _uniform_0_1      : 0.1 / 0.5 / 2.3
+  EB_aligned  _facc0  _maxwell_0.01_null: 15057824.6 / 82623694.9 / 321641313.1
+  EB_aligned  _facc0.1_maxwell_0.05     : 34.7 / 57.0 / 126.8
+  EB_aligned  _facc0.1_maxwell_0.1      : 6.9 / 11.1 / 23.6
+  EB_aligned  _facc0.1_maxwell_0.2      : 1.6 / 2.7 / 5.1
+  EB_aligned  _facc0.1_uniform_0_1      : 0.5 / 1.2 / 2.0
+  EB_aligned  _facc0.1_maxwell_0.01_null: 302023.9 / 1291483.6 / 5445881.6
+  EB_aligned  _facc0.3_maxwell_0.05     : 61.0 / 75.7 / 123.9
+  EB_aligned  _facc0.3_maxwell_0.1      : 13.5 / 16.2 / 25.4
+  EB_aligned  _facc0.3_maxwell_0.2      : 3.7 / 4.2 / 6.2
+  EB_aligned  _facc0.3_uniform_0_1      : 1.8 / 2.1 / 3.1
+  EB_aligned  _facc0.3_maxwell_0.01_null: 524121.2 / 1592422.8 / 4900617.3
+  EB_aligned  _facc1  _maxwell_0.05     : 505.4 / 656.8 / 1222.2
+  EB_aligned  _facc1  _maxwell_0.1      : 99.5 / 133.7 / 257.6
+  EB_aligned  _facc1  _maxwell_0.2      : 23.0 / 33.2 / 68.7
+  EB_aligned  _facc1  _uniform_0_1      : 11.5 / 18.7 / 40.9
+  EB_aligned  _facc1  _maxwell_0.01_null: 771071.3 / 2572988.6 / 8888518.7
+  EB_isotropic_facc0.1_maxwell_0.05     : 89.0 / 132.1 / 344.0
+  EB_isotropic_facc0.1_maxwell_0.1      : 19.2 / 26.5 / 61.5
+  EB_isotropic_facc0.1_maxwell_0.2      : 5.2 / 6.5 / 12.7
+  EB_isotropic_facc0.1_uniform_0_1      : 2.2 / 2.8 / 4.7
+  EB_isotropic_facc0.1_maxwell_0.01_null: 271850.7 / 640273.4 / 2048780.6
+  EB_isotropic_facc0.3_maxwell_0.05     : 846.5 / 940.2 / 1286.6
+  EB_isotropic_facc0.3_maxwell_0.1      : 164.4 / 181.3 / 244.7
+  EB_isotropic_facc0.3_maxwell_0.2      : 38.5 / 42.1 / 55.6
+  EB_isotropic_facc0.3_uniform_0_1      : 15.8 / 17.2 / 22.4
+  EB_isotropic_facc0.3_maxwell_0.01_null: 217016.2 / 491848.5 / 1158717.7
+  EB_isotropic_facc1  _maxwell_0.05     : 22092.9 / 27290.7 / 37113.6
+  EB_isotropic_facc1  _maxwell_0.1      : 6581.5 / 7435.0 / 9649.8
+  EB_isotropic_facc1  _maxwell_0.2      : 1618.6 / 1833.1 / 2471.8
+  EB_isotropic_facc1  _uniform_0_1      : 782.7 / 928.9 / 1318.1
+  EB_isotropic_facc1  _maxwell_0.01_null: 208826.8 / 557567.2 / 1541927.9
+cluster_conv_CL300_facc0 (M=8192/model, K=128 blocks x 64 clusters, m001_raw=5648018, null_raw=5520330, B=500):
+  sigma=0.02 NULL direct=145743 perm_p95=48426 (KL_direct=3.088e-05 KL_perm_med=2.195e-05 KL_perm_p95=9.293e-05)
+    maxwell_0.05 RESOLVED         N3=156.0 [147.4, 162.7] obs/null95=310.4x
+    maxwell_0.1  RESOLVED         N3=53.1 [51.2, 55.2] obs/null95=911.5x
+    maxwell_0.2  RESOLVED         N3=29.4 [28.4, 30.6] obs/null95=1644.8x
+    uniform_0_1  RESOLVED         N3=20.6 [19.7, 21.4] obs/null95=2350.1x
+  sigma=0.05 NULL direct=275761 perm_p95=80477 (KL_direct=1.632e-05 KL_perm_med=1.069e-05 KL_perm_p95=5.592e-05)
+    maxwell_0.05 RESOLVED         N3=1570.3 [1417.1, 1713.2] obs/null95=51.2x
+    maxwell_0.1  RESOLVED         N3=232.8 [222.3, 243.5] obs/null95=345.7x
+    maxwell_0.2  RESOLVED         N3=65.7 [62.6, 69.3] obs/null95=1225.1x
+    uniform_0_1  RESOLVED         N3=31.9 [30.3, 33.6] obs/null95=2521.2x
+  sigma=0.10 NULL direct=436245 perm_p95=122545 (KL_direct=1.032e-05 KL_perm_med=5.738e-06 KL_perm_p95=3.672e-05)
+    maxwell_0.05 RESOLVED         N3=18667.7 [10886.2, 27469.0] obs/null95=6.6x
+    maxwell_0.1  RESOLVED         N3=2402.2 [2264.6, 2504.7] obs/null95=51.0x
+    maxwell_0.2  RESOLVED         N3=303.7 [281.7, 329.8] obs/null95=403.5x
+    uniform_0_1  RESOLVED         N3=62.4 [59.0, 66.2] obs/null95=1962.4x
+cluster_conv_CL300_facc1 (M=8192/model, K=128 blocks x 64 clusters, m001_raw=5627480, null_raw=5720143, B=500):
+  sigma=0.02 NULL direct=139459 perm_p95=16954 (KL_direct=3.227e-05 KL_perm_med=4.405e-05 KL_perm_p95=2.654e-04)
+    maxwell_0.05 LOWER_LIMIT_ONLY N3>9154.7 (raw=54468.5, obs/null95=0.3x)
+    maxwell_0.1  LOWER_LIMIT_ONLY N3>5306.1 (raw=12281.5, obs/null95=1.4x)
+    maxwell_0.2  RESOLVED         N3=3170.4 [2478.5, 3314.8] obs/null95=5.3x
+    uniform_0_1  RESOLVED         N3=1760.2 [1400.7, 1834.3] obs/null95=9.6x
+  sigma=0.05 NULL direct=172554 perm_p95=21318 (KL_direct=2.608e-05 KL_perm_med=3.070e-05 KL_perm_p95=2.111e-04)
+    maxwell_0.05 LOWER_LIMIT_ONLY N3>12162.6 (raw=69832.7, obs/null95=0.3x)
+    maxwell_0.1  LOWER_LIMIT_ONLY N3>6898.3 (raw=14796.0, obs/null95=1.4x)
+    maxwell_0.2  RESOLVED         N3=3714.3 [2840.2, 3941.8] obs/null95=5.7x
+    uniform_0_1  RESOLVED         N3=2116.9 [1635.5, 2242.9] obs/null95=10.1x
+  sigma=0.10 NULL direct=261164 perm_p95=34040 (KL_direct=1.723e-05 KL_perm_med=1.762e-05 KL_perm_p95=1.322e-04)
+    maxwell_0.05 LOWER_LIMIT_ONLY N3>21064.9 (raw=118446.6, obs/null95=0.3x)
+    maxwell_0.1  LOWER_LIMIT_ONLY N3>12075.8 (raw=24297.8, obs/null95=1.4x)
+    maxwell_0.2  RESOLVED         N3=5524.5 [3865.2, 6230.7] obs/null95=6.2x
+    uniform_0_1  RESOLVED         N3=3229.2 [2293.5, 3657.6] obs/null95=10.5x
+tamper_tests: 14/14 rejected (manifest_sha256_corrupt, mean_chieff_hist_mismatch, fraction_ordering_violation, hist_sum_conservation_break, kish_neff_bound_violation, jsd_recomputation_mismatch, strict_rfc8259_nan_reject, cluster_retention_monotonicity, thorne_spin_bound_violation, wave5_hpc_crosscheck_mismatch, eb_isotropic_symmetry_violation, eb_facc0_al_iso_mismatch, cluster_null_threshold_gate, cluster_conv_block_sum_mismatch)
