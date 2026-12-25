@@ -1,0 +1,28 @@
+PC-009011 VERIFICATION: PASS
+manifest_files=20 (all SHA-256 + byte lengths verified; strict RFC 8259 JSON)
+physics_bardeen: max_err_analytic=6.082e-10 max_err_dt2=5.706e-10 thorne_cap=0.998
+physics_remnant: q1_chif=0.68646 q1_erad=0.04827 superkick_vmax=3309.98 km/s fuzz20k_max_vk=3127.0 km/s fuzz20k_max_erad=0.08938
+physics_rate_identity: max_rel_err=8.976e-16
+solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp guarded with std::max(0.0, ...)
+fixed_grid: tasks=16 configs=192 raw_eb=3910993 raw_cl=31853385 tail_iw=18 nan_bad=0
+fixed_invariants: max_hist_sum_rel=7.887e-08 max_mean_hist_diff=0.00670 max_jsd_diff=4.976e-07 min_neff_ratio_eb_dw=0.000254 min_neff_ratio_cl_dw=0.000279
+wave5_audit: eb_clean=192/192 cl_fully_clean=99/192 cl_kl_only_nan=38/192 cl_direct_nan=55/192
+wave5_crosscheck: max_eb_uw_ce=0.00752 max_eb_uw_ace=0.00552 max_eb_uw_f01=0.00707 max_cl_uw_ce=0.00432 max_cl_uw_f01=0.03659 results10_dw_overflow_frac=0.99447
+noise_convolved_N3sigma (sigma_meas = 0.02 / 0.05 / 0.10):
+  EB_sig0.4_facc0_maxwell_0.05    : 6.8 / 99.3 / 1232.5
+  EB_sig0.4_facc0_maxwell_0.1     : 1.1 / 9.7 / 87.5
+  EB_sig0.4_facc0_uniform_0_1     : 0.1 / 0.5 / 2.3
+  EB_sig0.4_facc0.1_maxwell_0.05  : 34.2 / 56.1 / 124.9
+  EB_sig0.4_facc0.1_maxwell_0.1   : 6.8 / 11.1 / 23.5
+  EB_sig0.4_facc0.3_maxwell_0.05  : 60.5 / 75.2 / 123.1
+  EB_sig0.4_facc0.3_maxwell_0.1   : 13.5 / 16.1 / 25.3
+  EB_sig0.4_facc1_maxwell_0.05    : 509.0 / 665.3 / 1240.9
+  EB_sig0.4_facc1_maxwell_0.1     : 100.5 / 135.2 / 260.7
+  EB_sig0.4_facc1_uniform_0_1     : 11.4 / 18.6 / 40.9
+  CL300_sig0.4_facc0_maxwell_0.05 : 156.7 / 1883.3 / 35386.4
+  CL300_sig0.4_facc0_maxwell_0.1  : 51.3 / 225.4 / 2287.4
+  CL300_sig0.4_facc0_uniform_0_1  : 20.2 / 31.6 / 61.6
+  CL300_sig0.4_facc1_maxwell_0.05 : 3009.4 / 5247.6 / 7688.6
+  CL300_sig0.4_facc1_maxwell_0.1  : 5231.1 / 8255.9 / 13793.6
+  CL300_sig0.4_facc1_uniform_0_1  : 286.8 / 356.3 / 584.8
+tamper_tests: 10/10 rejected (manifest_sha256_corrupt, mean_chieff_hist_mismatch, fraction_ordering_violation, hist_sum_conservation_break, kish_neff_bound_violation, jsd_recomputation_mismatch, strict_rfc8259_nan_reject, cluster_retention_monotonicity, thorne_spin_bound_violation, wave5_hpc_crosscheck_mismatch)

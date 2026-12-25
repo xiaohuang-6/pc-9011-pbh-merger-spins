@@ -1,0 +1,97 @@
+{
+  "schema": "pc-summary-v1",
+  "problem_id": "PC-009011",
+  "title": "Spin distribution of merging primordial black holes",
+  "status": "partially_resolved",
+  "contribution_type": "solver_audit_bugfix_clean_rerun_and_gw_distinguishability_analysis",
+  "bugs_found_and_fixed": {
+    "ieee754_cbrt_nan_in_r_isco_and_merge_fit": {
+      "severity": "critical",
+      "root_cause": "std::sqrt((3 - z1) * (3 + z1 + 2 * z2)) without std::max(0.0, ...) returns NaN for |a| <= ~1.5e-8 (first hit at a=1.6e-11, z1-3=+4.44e-16)",
+      "wave5_eb_clean": 192,
+      "wave5_cl_fully_clean": 99,
+      "wave5_cl_kl_only_nan": 38,
+      "wave5_cl_direct_nan": 55,
+      "fixed_nan_bad": 0
+    },
+    "early_binary_wref_tail_cap": {
+      "severity": "minor",
+      "fix": "Exact importance weight wr/wref applied whenever wr > wref (18 tail events caught across fixed_0..15)"
+    },
+    "neff_events_detection_weighted": {
+      "severity": "moderate",
+      "fix": "True Kish N_eff = (sum w)^2 / (sum w^2) instead of printing unweighted A.n[0]"
+    },
+    "raw_kl_eps05_divergence": {
+      "severity": "moderate",
+      "fix": "Added bounded JSD in solve_fixed.cpp and Gaussian-noise-convolved KL in verify.py"
+    },
+    "untruncated_M22_heavy_tail_collapse_flagged": {
+      "severity": "diagnostic",
+      "min_neff_ratio_eb_dw": 0.000254,
+      "min_neff_ratio_cl_dw": 0.000279,
+      "wave5_results10_dw_overflow_frac": 0.99447
+    }
+  },
+  "physics_checks": {
+    "bardeen_max_err_analytic": 6.082e-10,
+    "bardeen_max_err_dt2": 5.706e-10,
+    "thorne_cap": 0.998,
+    "nr_q1_nonspin_chif": 0.68646,
+    "nr_q1_nonspin_erad": 0.04827,
+    "nr_superkick_vmax_kms": 3309.98,
+    "rate_identity_max_rel_err": 8.976e-16
+  },
+  "fixed_grid": {
+    "tasks": 16,
+    "configs": 192,
+    "raw_early_binaries": 3910993,
+    "raw_cluster_mergers": 31853385,
+    "tail_iw_events": 18,
+    "nan_bad": 0,
+    "thread_determinism_omp4_vs_omp8": true
+  },
+  "wave5_crosscheck": {
+    "max_eb_uw_mean_chieff_diff": 0.00752,
+    "max_eb_uw_mean_abs_diff": 0.00552,
+    "max_eb_uw_frac01_diff": 0.00707,
+    "max_cl_uw_mean_chieff_diff": 0.00432,
+    "max_cl_uw_frac01_diff": 0.03659
+  },
+  "noise_convolved_N3sigma_sig0.4": {
+    "EB_facc0_maxwell_0.05": {"0.02": 6.8, "0.05": 99.3, "0.10": 1232.5},
+    "EB_facc0_maxwell_0.1": {"0.02": 1.1, "0.05": 9.7, "0.10": 87.5},
+    "EB_facc0_uniform_0_1": {"0.02": 0.1, "0.05": 0.5, "0.10": 2.3},
+    "EB_facc1_maxwell_0.05": {"0.02": 509.0, "0.05": 665.3, "0.10": 1240.9},
+    "EB_facc1_maxwell_0.1": {"0.02": 100.5, "0.05": 135.2, "0.10": 260.7},
+    "EB_facc1_uniform_0_1": {"0.02": 11.4, "0.05": 18.6, "0.10": 40.9},
+    "CL300_facc0_maxwell_0.05": {"0.02": 156.7, "0.05": 1883.3, "0.10": 35386.4},
+    "CL300_facc0_maxwell_0.1": {"0.02": 51.3, "0.05": 225.4, "0.10": 2287.4},
+    "CL300_facc0_uniform_0_1": {"0.02": 20.2, "0.05": 31.6, "0.10": 61.6},
+    "CL300_facc1_maxwell_0.05": {"0.02": 3009.4, "0.05": 5247.6, "0.10": 7688.6},
+    "CL300_facc1_maxwell_0.1": {"0.02": 5231.1, "0.05": 8255.9, "0.10": 13793.6},
+    "CL300_facc1_uniform_0_1": {"0.02": 286.8, "0.05": 356.3, "0.10": 584.8}
+  },
+  "verification": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 sh verify.sh",
+    "check_output_sha256": "49c16445fc47e32efc4002c41fdec1a423e970d6456bd9da7f50d2fcac48514b",
+    "byte_identical_two_runs": true,
+    "tamper_tests_rejected": 10,
+    "tamper_tests_total": 10
+  },
+  "references": [
+    "https://doi.org/10.1038/226064a0",
+    "https://doi.org/10.1086/152991",
+    "https://arxiv.org/abs/0904.2577",
+    "https://arxiv.org/abs/1206.3803",
+    "https://arxiv.org/abs/gr-qc/0701164",
+    "https://arxiv.org/abs/1108.2009",
+    "https://arxiv.org/abs/1812.01930",
+    "https://arxiv.org/abs/1903.01179",
+    "https://arxiv.org/abs/2003.02778",
+    "https://arxiv.org/abs/2005.05641",
+    "https://arxiv.org/abs/2105.03349",
+    "https://arxiv.org/abs/2111.03634",
+    "https://arxiv.org/abs/2508.18083"
+  ]
+}
