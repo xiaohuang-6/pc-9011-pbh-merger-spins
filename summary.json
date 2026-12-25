@@ -3,8 +3,8 @@
   "problem_id": "PC-009011",
   "title": "Spin distribution of merging primordial black holes",
   "status": "partially_resolved",
-  "revision": "revision-1",
-  "contribution_type": "solver_audit_bugfix_clean_rerun_isotropic_eb_and_cluster_convergence_analysis",
+  "revision": "revision-2",
+  "contribution_type": "solver_audit_bugfix_clean_rerun_isotropic_eb_cluster_convergence_facc_scan_and_profile_kl_analysis",
   "bugs_found_and_fixed": {
     "ieee754_cbrt_nan_in_r_isco_and_merge_fit": {
       "severity": "critical",
@@ -37,6 +37,12 @@
       "cluster_64_underconverged_withdrawn": true,
       "gwtc4_definition_mismatch_and_skew_sign_fixed": true,
       "isotropic_early_binary_variant_added": true
+    },
+    "revision2_review_corrections": {
+      "blanket_no_single_pbh_channel_claim_withdrawn": true,
+      "fine_facc_scan_0p030_to_0p120_added": true,
+      "fixed_facc_condition_stated_for_all_N3sigma_tables": true,
+      "early_binary_profile_kl_over_facc_ref_added": true
     }
   },
   "physics_checks": {
@@ -50,6 +56,7 @@
     "rate_identity_max_rel_err": 8.976e-16
   },
   "eb_iso_aligned_sig0.4": {
+    "condition": "compares birth-spin models at the same, exactly known accretion strength f_acc",
     "trials_per_config": 20000000,
     "max_wave5_aligned_diff": 0.00071,
     "aligned_N3sigma": {
@@ -142,7 +149,70 @@
       }
     }
   },
+  "eb_facc_scan_aligned": {
+    "facc_range": [0.03, 0.12],
+    "facc_step": 0.005,
+    "trials_per_config": 20000000,
+    "max_eb_iso_aligned_diff": 0.00067,
+    "matching_criterion": "0.24 <= frac_chieff_lt_0 <= 0.42 and skew_chieff > 0",
+    "sigma_m_0.4_matching_bands": {
+      "maxwell_0.01": [0.065, 0.085],
+      "maxwell_0.05": [0.065, 0.075],
+      "maxwell_0.1": [0.065, 0.075],
+      "maxwell_0.2": [0.065, 0.07],
+      "maxwell_0.4": [0.065, 0.065],
+      "uniform_0_1": [0.065, 0.07]
+    },
+    "sigma_m_0.8_matching_bands": {
+      "maxwell_0.01": [0.04, 0.08],
+      "maxwell_0.05": [0.04, 0.08],
+      "maxwell_0.1": [0.04, 0.08],
+      "maxwell_0.2": [0.04, 0.07],
+      "maxwell_0.4": [0.045, 0.05],
+      "uniform_0_1": [0.04, 0.06]
+    },
+    "sigma_m_0.4_maxwell_0.01_key_points": {
+      "0.065": {"mean_chieff": 0.033, "frac_chieff_lt_0": 0.3946, "skew_chieff": 0.5528},
+      "0.070": {"mean_chieff": 0.0441, "frac_chieff_lt_0": 0.3618, "skew_chieff": 0.43},
+      "0.075": {"mean_chieff": 0.0564, "frac_chieff_lt_0": 0.3261, "skew_chieff": 0.3034},
+      "0.080": {"mean_chieff": 0.0698, "frac_chieff_lt_0": 0.2893, "skew_chieff": 0.1739},
+      "0.085": {"mean_chieff": 0.0838, "frac_chieff_lt_0": 0.2534, "skew_chieff": 0.0538}
+    }
+  },
+  "eb_profile_kl_sig0.4": {
+    "condition": "KL(P_{model,facc}*G || P_{m0.01,facc_ref}*G) minimized over facc_ref in [0, 2.0]",
+    "nref": 152,
+    "trials_per_config": 20000000,
+    "max_eb_iso_aligned_diff": 0.00048,
+    "resolution_gate": "KL_prof > 3 * KL_null_max (else conservative lower limit 4.5 / (3 * KL_null_max))",
+    "isotropic_N3sigma_at_fstar": {
+      "facc0_maxwell_0.05": {"0.02": "13633.2@0.032", "0.05": "388889.8@0.032", "0.10": "9502230.1@0.032"},
+      "facc0_maxwell_0.1": {"0.02": "5065.4@0.075", "0.05": "21642.1@0.075", "0.10": "280525.6@0.075"},
+      "facc0_maxwell_0.2": {"0.02": "4035.1@0.175", "0.05": "7006.1@0.170", "0.10": "29516.5@0.170"},
+      "facc0_uniform_0_1": {"0.02": "304.2@0.350", "0.05": "375.1@0.340", "0.10": "712.1@0.340"},
+      "facc0.1_maxwell_0.05": {"0.02": "3158.1@0.130", "0.05": "5462.2@0.130", "0.10": "21918.8@0.130"},
+      "facc0.1_maxwell_0.1": {"0.02": "1531.0@0.170", "0.05": "2290.9@0.170", "0.10": "7099.9@0.170"},
+      "facc0.1_maxwell_0.2": {"0.02": "3028.7@0.270", "0.05": "3935.9@0.270", "0.10": "8368.6@0.270"},
+      "facc0.1_uniform_0_1": {"0.02": "1327.0@0.430", "0.05": "1565.0@0.420", "0.10": "2677.9@0.420"},
+      "facc0.3_maxwell_0.05": {"0.02": "20812.1@0.330", "0.05": "26996.4@0.330", "0.10": "52170.1@0.330"},
+      "facc0.3_maxwell_0.1": {"0.02": "6053.5@0.370", "0.05": "7461.8@0.370", "0.10": "13863.6@0.370"},
+      "facc0.3_maxwell_0.2": {"0.02": "4561.7@0.460", "0.05": "5739.6@0.470", "0.10": "11659.3@0.470"},
+      "facc0.3_uniform_0_1": {"0.02": "17735.5@0.610", "0.05": "23180.8@0.610", "0.10": "39065.1@0.610"},
+      "facc1_maxwell_0.05": {"0.02": ">62473.4", "0.05": ">145542.6", "0.10": ">315789.8"},
+      "facc1_maxwell_0.1": {"0.02": ">62473.4", "0.05": ">145542.6", "0.10": ">315789.8"},
+      "facc1_maxwell_0.2": {"0.02": ">62473.4", "0.05": ">145542.6", "0.10": ">315789.8"},
+      "facc1_uniform_0_1": {"0.02": "55758.0@1.280", "0.05": "98358.9@1.280", "0.10": "201531.1@1.260"}
+    },
+    "aligned_N3sigma_at_fstar": {
+      "facc0_maxwell_0.05": {"0.02": "2246.1@0.032", "0.05": "12140.9@0.032", "0.10": "170900.8@0.032"},
+      "facc0.1_maxwell_0.05": {"0.02": "64.0@0.115", "0.05": "115.0@0.110", "0.10": "287.6@0.110"},
+      "facc0.3_maxwell_0.05": {"0.02": "540.8@0.340", "0.05": "804.2@0.340", "0.10": "1827.0@0.340"},
+      "facc1_maxwell_0.05": {"0.02": "6927.8@1.040", "0.05": "9621.1@1.040", "0.10": "21588.2@1.040"}
+    },
+    "reviewer_grid_point_check_facc0_iso_m0.05_s0.05_at_0.030": 12188.0
+  },
   "cluster_conv_vesc300_sig0.4": {
+    "condition": "compares birth-spin models at the same, exactly known accretion strength f_acc (cluster profile-KL not computed)",
     "clusters_per_model": 8192,
     "nblocks": 128,
     "clusters_per_block": 64,
@@ -222,6 +292,7 @@
       0.4992,
       0.5013
     ],
+    "eb_aligned_facc0.065_to_0.085_m0.01_sig0.4_matches_band": true,
     "eb_aligned_facc0.1": [
       0.1576,
       0.1885
@@ -236,11 +307,11 @@
     ]
   },
   "verification": {
-    "command": "PYTHONDONTWRITEBYTECODE=1 sh verify.sh",
+    "command": "PYTHONDONTWRITEBYTECODE=1 bash verify.sh",
     "byte_identical_two_runs": true,
-    "tamper_tests_rejected": 14,
-    "tamper_tests_total": 14,
-    "check_output_sha256": "29037d1e7834385b620740f725b5d675f535cf57e0f823b633739a7daf7632c4"
+    "tamper_tests_rejected": 18,
+    "tamper_tests_total": 18,
+    "check_output_sha256": "492c1e2b6eb6ddc541a3070e0fb8cf9d04960fbf8a5f1f741625126d205df53f"
   },
   "references": [
     "https://doi.org/10.1038/226064a0",

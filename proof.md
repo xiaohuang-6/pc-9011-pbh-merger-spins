@@ -55,7 +55,7 @@ The original submission evaluated early binaries only under the aligned-accretio
 
 Aligned `eb_iso_aligned` matches the high-precision `wave5` archive to `max |Δmean_chieff| = 0.00071` across all 48 model configs. At `facc = 0`, aligned and isotropic are bit-identical (`verify.py` asserts exact equality).
 
-Table 4a — Sanov $3\sigma$ thresholds $N_{3\sigma} = 4.5 / D_{\rm KL}(P_{\rm spin}*G_\sigma \| P_{\rm m0.01}*G_\sigma)$ at $\sigma_m = 0.4$ ($\sigma_{\rm meas} = 0.02 / 0.05 / 0.10$):
+Table 4a — Sanov $3\sigma$ thresholds $N_{3\sigma} = 4.5 / D_{\rm KL}(P_{\rm spin}*G_\sigma \| P_{\rm m0.01}*G_\sigma)$ at $\sigma_m = 0.4$ ($\sigma_{\rm meas} = 0.02 / 0.05 / 0.10$), **comparing birth-spin models at the same, exactly known accretion strength $f_{\rm acc}$**:
 
 | `facc` | Spin model vs `maxwell_0.01` | Aligned ($\Delta\ln M > 0.05$) | Isotropic (all $\Delta\ln M$) |
 |---:|---|---:|---:|
@@ -80,7 +80,58 @@ Table 4a — Sanov $3\sigma$ thresholds $N_{3\sigma} = 4.5 / D_{\rm KL}(P_{\rm s
 | `1.0` | `uniform_0_1` | `11.5 / 18.7 / 40.9` | `782.7 / 928.9 / 1318.1` |
 | `1.0` | *null* (`m0.01` seed B) | `7.7e5 / 2.6e6 / 8.9e6` | `2.1e5 / 5.6e5 / 1.5e6` |
 
-Key finding: removing disk alignment increases $N_{3\sigma}$ by roughly an order of magnitude at `facc = 0.3` (reproducing the reviewer's ~980 shift for `maxwell_0.05` at $\sigma_{\rm meas}=0.05$: **`75.7` aligned → `940.2` isotropic**, $\approx 12.4\times$) and by $\sim 20\text{--}70\times$ at `facc = 1.0`. Every isotropic early-binary row lies well below its same-model null (`maxwell_0.01` seed B is $9.5\times$ to $>10^7\times$ smaller in $D_{\rm KL}$). The low aligned thresholds (`61.0–505.4` for `maxwell_0.05`) are therefore **strictly limited to the aligned-disk accretion assumption**.
+Key finding: removing disk alignment increases $N_{3\sigma}$ by roughly an order of magnitude at `facc = 0.3` (reproducing the reviewer's ~980 shift for `maxwell_0.05` at $\sigma_{\rm meas}=0.05$: **`75.7` aligned → `940.2` isotropic**, $\approx 12.4\times$) and by $\sim 20\text{--}70\times$ at `facc = 1.0`. Every isotropic early-binary row lies well below its same-model null (`maxwell_0.01` seed B is $9.5\times$ to $>10^7\times$ smaller in $D_{\rm KL}$). The low aligned thresholds (`61.0–505.4` for `maxwell_0.05`) are therefore **strictly limited to the aligned-disk accretion assumption** — **and every entry in Table 4a additionally assumes the same, exactly known accretion strength $f_{\rm acc}$** (Table 4b relaxes that assumption).
+
+### Revision 2: Profile-KL Early-Binary Thresholds (Unknown Reference $f_{\rm acc,ref}$)
+
+A small shift in accretion strength $f_{\rm acc}$ can closely mimic a broader birth-spin prior. In `data/solve_rev2.cpp.gz` and `data/eb_ref_grid.json.gz` (`20,000,000` trials/point, independent RNG seed from `eb_iso_aligned.json.gz`, matching `eb_iso_aligned` `maxwell_0.01` at $f_{\rm acc}\in\{0,0.1,0.3,1.0\}$ to `max |Δmean_chieff| = 0.00048`, `facc_ref=0` aligned/isotropic bit-identical, `nan_bad = 0`), we generate a 152-point `maxwell_0.01` reference grid over $f_{\rm acc,ref} \in [0.0, 2.0]$ (step `0.002` on `[0.000, 0.040]` and `[0.120, 0.140]`, `0.005` on the rest of `[0, 0.20]`, `0.01` on `[0.21, 0.70]`, `0.02` on `[0.72, 1.44]`, `0.10` on `[1.50, 2.00]`) and minimize the noise-convolved KL divergence over $f_{\rm acc,ref}$:
+$$D_{\rm KL}^{\rm prof}(f_{\rm acc}, m) = \min_{f_{\rm acc,ref}\in[0,2.0]} D_{\rm KL}\!\left(P_{m,f_{\rm acc}}*G_\sigma \,\|\, P_{\rm m0.01,f_{\rm acc,ref}}*G_\sigma\right), \qquad N_{3\sigma}^{\rm prof} = \frac{4.5}{D_{\rm KL}^{\rm prof}}.$$
+As a finite-MC guard, we compute `KL_null_max` as the maximum of the internal `maxwell_0.01_null` KL and the two cross-run `eb_iso_aligned` vs `eb_ref_grid` same-model KLs at `facc_ref = facc`; rows with `KL_prof <= 3 * KL_null_max` report conservative lower limits `> 4.5 / (3 * KL_null_max)` only. Every non-null minimum is strictly interior ($f_{\rm acc,ref}^* \le 1.400$), and every `maxwell_0.01_null` minimum lands on $f_{\rm acc,ref}^* = f_{\rm acc}$.
+
+Table 4b — Profile-KL early-binary $N_{3\sigma}^{\rm prof}$ (`facc_ref*` in parentheses) at $\sigma_m = 0.4$ ($\sigma_{\rm meas} = 0.02 / 0.05 / 0.10$):
+
+| Orientation | `facc` | Model vs `maxwell_0.01` (`facc_ref` free) | $\sigma_{\rm meas}=0.02$ | $\sigma_{\rm meas}=0.05$ | $\sigma_{\rm meas}=0.10$ |
+|---|---:|---|---:|---:|---:|
+| Isotropic | `0.0` | *null max* | `4,866,755` | `26,436,151` | `102,800,405` |
+| Isotropic | `0.0` | `maxwell_0.05` | `13,633.2` (`0.032`) | **`388,889.8` (`0.032`)** | `9,502,230.1` (`0.032`) |
+| Isotropic | `0.0` | `maxwell_0.1` | `5,065.4` (`0.075`) | `21,642.1` (`0.075`) | `280,525.6` (`0.075`) |
+| Isotropic | `0.0` | `maxwell_0.2` | `4,035.1` (`0.175`) | `7,006.1` (`0.170`) | `29,516.5` (`0.170`) |
+| Isotropic | `0.0` | `uniform_0_1` | `304.2` (`0.350`) | `375.1` (`0.340`) | `712.1` (`0.340`) |
+| Isotropic | `0.1` | *null max* | `131,463` | `609,735` | `2,048,781` |
+| Isotropic | `0.1` | `maxwell_0.05` | `3,158.1` (`0.130`) | **`5,462.2` (`0.130`)** | `21,918.8` (`0.130`) |
+| Isotropic | `0.1` | `maxwell_0.1` | `1,531.0` (`0.170`) | `2,290.9` (`0.170`) | `7,099.9` (`0.170`) |
+| Isotropic | `0.1` | `maxwell_0.2` | `3,028.7` (`0.270`) | `3,935.9` (`0.270`) | `8,368.6` (`0.270`) |
+| Isotropic | `0.1` | `uniform_0_1` | `1,327.0` (`0.430`) | `1,565.0` (`0.420`) | `2,677.9` (`0.420`) |
+| Isotropic | `0.3` | *null max* | `91,860` | `255,099` | `633,764` |
+| Isotropic | `0.3` | `maxwell_0.05` | `20,812.1` (`0.330`) | `26,996.4` (`0.330`) | `52,170.1` (`0.330`) |
+| Isotropic | `0.3` | `maxwell_0.1` | `6,053.5` (`0.370`) | `7,461.8` (`0.370`) | `13,863.6` (`0.370`) |
+| Isotropic | `0.3` | `maxwell_0.2` | `4,561.7` (`0.460`) | `5,739.6` (`0.470`) | `11,659.3` (`0.470`) |
+| Isotropic | `0.3` | `uniform_0_1` | `17,735.5` (`0.610`) | `23,180.8` (`0.610`) | `39,065.1` (`0.610`) |
+| Isotropic | `1.0` | *null max* | `187,420` | `436,628` | `947,369` |
+| Isotropic | `1.0` | `maxwell_0.05` | `>62,473.4` *(1.4×)* | `>145,542.6` *(1.2×)* | `>315,789.8` *(1.0×)* |
+| Isotropic | `1.0` | `maxwell_0.1` | `>62,473.4` *(1.6×)* | `>145,542.6` *(1.8×)* | `>315,789.8` *(2.1×)* |
+| Isotropic | `1.0` | `maxwell_0.2` | `>62,473.4` *(1.1×)* | `>145,542.6` *(1.4×)* | `>315,789.8` *(2.0×)* |
+| Isotropic | `1.0` | `uniform_0_1` | `55,758.0` (`1.280`) | `98,358.9` (`1.280`) | `201,531.1` (`1.260`) |
+| Aligned | `0.0` | `maxwell_0.05` | `2,246.1` (`0.032`) | **`12,140.9` (`0.032`)** | `170,900.8` (`0.032`) |
+| Aligned | `0.0` | `maxwell_0.1` | `37.0` (`0.055`) | `115.5` (`0.055`) | `541.1` (`0.050`) |
+| Aligned | `0.0` | `maxwell_0.2` | `2.2` (`0.085`) | `7.4` (`0.075`) | `25.1` (`0.065`) |
+| Aligned | `0.0` | `uniform_0_1` | `0.4` (`0.085`) | `1.6` (`0.085`) | `4.9` (`0.080`) |
+| Aligned | `0.1` | `maxwell_0.05` | `64.0` (`0.115`) | `115.0` (`0.110`) | `287.6` (`0.110`) |
+| Aligned | `0.1` | `maxwell_0.1` | `12.2` (`0.130`) | `22.2` (`0.128`) | `49.2` (`0.124`) |
+| Aligned | `0.1` | `maxwell_0.2` | `2.6` (`0.160`) | `5.3` (`0.160`) | `10.1` (`0.155`) |
+| Aligned | `0.1` | `uniform_0_1` | `0.8` (`0.165`) | `2.0` (`0.190`) | `3.7` (`0.185`) |
+| Aligned | `0.3` | `maxwell_0.05` | `540.8` (`0.340`) | `804.2` (`0.340`) | `1,827.0` (`0.340`) |
+| Aligned | `0.3` | `maxwell_0.1` | `167.1` (`0.380`) | `250.8` (`0.380`) | `660.8` (`0.380`) |
+| Aligned | `0.3` | `maxwell_0.2` | `102.7` (`0.500`) | `162.8` (`0.490`) | `488.3` (`0.490`) |
+| Aligned | `0.3` | `uniform_0_1` | `81.7` (`0.630`) | `172.4` (`0.630`) | `454.5` (`0.620`) |
+| Aligned | `1.0` | `maxwell_0.05` | `6,927.8` (`1.040`) | `9,621.1` (`1.040`) | `21,588.2` (`1.040`) |
+| Aligned | `1.0` | `maxwell_0.1` | `1,978.9` (`1.100`) | `3,346.8` (`1.120`) | `15,286.9` (`1.120`) |
+| Aligned | `1.0` | `maxwell_0.2` | `889.9` (`1.240`) | `2,057.1` (`1.260`) | `10,862.4` (`1.260`) |
+| Aligned | `1.0` | `uniform_0_1` | `6,501.6` (`1.380`) | `25,152.5` (`1.380`) | `114,132.7` (`1.400`) |
+
+*(Parenthesized ratios on `facc=1.0` isotropic lower limits are `KL_prof / KL_null_max`; raw grid minima were `138,232.8 / 365,999.8 / 964,214.6` at `1.040` for `maxwell_0.05`, `117,923.0 / 239,376.6 / 445,279.9` at `1.080` for `maxwell_0.1`, and `163,511.5 / 306,604.4 / 469,911.9` at `1.180` for `maxwell_0.2`.)*
+
+At `facc = 0.0`, isotropic `maxwell_0.05` ($\sigma_{\rm meas}=0.05$) rises from `99.1` (fixed $f_{\rm acc}$) to `12,188.0` at $f_{\rm acc,ref}=0.030$ (matching the reviewer's `~12,000` at `~0.03`) and peaks even sharper at **`facc_ref = 0.032`**, where `std(chi_eff) = 0.03645` matches the target `0.03666` to `0.6%` and pushes **$N_{3\sigma}^{\rm prof} = 388,889.8$** (`68.0×` above the `26.4M` null floor — a `3,924×` degeneracy factor!). By contrast, aligned `facc = 0.0` `maxwell_0.05` stops at `12,140.9` (`facc_ref = 0.032`) because the tiny high-mass aligned tail (`m > 46.9 Msun`, `dl > 0.05`) breaks the symmetry. At `facc = 0.1`, isotropic `maxwell_0.05` rises from `132.1` to **`5,462.2` (`facc_ref = 0.130`, `111.6×` above null)**, reproducing the reviewer's `~5,000` at `~0.13`. Across the board, **birth-spin distinguishability degrades by orders of magnitude when $f_{\rm acc}$ is not independently known**, especially for isotropic spins.
 
 ---
 
@@ -95,7 +146,7 @@ In `verify.py`:
 - **Same-model null:** (i) direct $D_{\rm KL}(P_{\rm m0.01, B} * G_\sigma \| P_{\rm m0.01, A} * G_\sigma)$ and (ii) `500` random disjoint-half splits of the `256` pooled `maxwell_0.01` blocks (reporting median and 95th percentile $D_{\rm KL}^{\rm null,95}$).
 - **Strict resolution gate:** a point estimate with 95% CI is reported **only** when $D_{\rm KL}^{\rm obs} > 3\,D_{\rm KL}^{\rm null,95}$ **and** $D_{\rm KL}^{\rm boot,2.5} > D_{\rm KL}^{\rm null,95}$. Otherwise only a conservative **lower limit** $N_{3\sigma} > 4.5 / \max(D_{\rm KL}^{\rm boot,97.5}, D_{\rm KL}^{\rm null,95})$ is reported.
 
-### Table 5a — `cluster`, $v_{\rm esc} = 300\,\mathrm{km\,s^{-1}}$, `facc = 0.0` (`M = 8,192` clusters/model; `m0.01` = `5,648,018`, `null` = `5,520,330` mergers)
+### Table 5a — `cluster`, $v_{\rm esc} = 300\,\mathrm{km\,s^{-1}}$, `facc = 0.0` (`M = 8,192` clusters/model; `m0.01` = `5,648,018`, `null` = `5,520,330` mergers; **same, exactly known $f_{\rm acc}$**)
 
 | Model vs `maxwell_0.01` | $\sigma_{\rm meas}=0.02$ | $\sigma_{\rm meas}=0.05$ | $\sigma_{\rm meas}=0.10$ |
 |---|---:|---:|---:|
@@ -107,7 +158,7 @@ In `verify.py`:
 
 All 12 `facc = 0.0` entries pass the resolution gate (`obs/null95 = 6.6×–2521.2×`). In particular, `maxwell_0.05` at $\sigma_{\rm meas}=0.10$ converges to `18667.7 [10886.2, 27469.0]` (withdrawing the noisy 64-cluster `35386.4`).
 
-### Table 5b — `cluster`, $v_{\rm esc} = 300\,\mathrm{km\,s^{-1}}$, `facc = 1.0` (`M = 8,192` clusters/model; `m0.01` = `5,627,480`, `null` = `5,720,143` mergers)
+### Table 5b — `cluster`, $v_{\rm esc} = 300\,\mathrm{km\,s^{-1}}$, `facc = 1.0` (`M = 8,192` clusters/model; `m0.01` = `5,627,480`, `null` = `5,720,143` mergers; **same, exactly known $f_{\rm acc}$**)
 
 | Model vs `maxwell_0.01` | $\sigma_{\rm meas}=0.02$ | $\sigma_{\rm meas}=0.05$ | $\sigma_{\rm meas}=0.10$ |
 |---|---:|---:|---:|
@@ -117,7 +168,7 @@ All 12 `facc = 0.0` entries pass the resolution gate (`obs/null95 = 6.6×–2521
 | `maxwell_0.2` | `3170.4 [2478.5, 3314.8]` (5.3×) | `3714.3 [2840.2, 3941.8]` (5.7×) | `5524.5 [3865.2, 6230.7]` (6.2×) |
 | `uniform_0_1` | `1760.2 [1400.7, 1834.3]` (9.6×) | `2116.9 [1635.5, 2242.9]` (10.1×) | `3229.2 [2293.5, 3657.6]` (10.5×) |
 
-*(Ratios in parentheses are `KL_obs / KL_perm_null_p95`. Unresolved rows report conservative 97.5% lower limits `4.5 / max(KL_boot_97.5, KL_perm_null_p95)` — note bootstrap plug-in variance pushes `KL_boot_97.5` above `KL_perm_null_p95` when the signal is near the null, making these limits strictly conservative. The old 64-cluster `uniform_0_1` result `286.8 / 356.3 / 584.8` was biased low by ~6×; the true converged value is **`1760.2 / 2116.9 / 3229.2`**, driven by the high-spin 1G+1G wing `frac(|chi_eff| > 0.8)` rising from `0.0180` (`maxwell_0.01`) / `0.0179` (`null`) to `0.0263` (`uniform_0_1`) and `0.0241` (`maxwell_0.2`).)*
+*(Ratios in parentheses are `KL_obs / KL_perm_null_p95`. **Both Table 5a and Table 5b compare birth-spin models at the same, exactly known accretion strength $f_{\rm acc}$**; profiling over unknown $f_{\rm acc,ref}$ was computed only for early binaries in Table 4b. Unresolved rows report conservative 97.5% lower limits `4.5 / max(KL_boot_97.5, KL_perm_null_p95)` — note bootstrap plug-in variance pushes `KL_boot_97.5` above `KL_perm_null_p95` when the signal is near the null, making these limits strictly conservative. The old 64-cluster `uniform_0_1` result `286.8 / 356.3 / 584.8` was biased low by ~6×; the true converged value is **`1760.2 / 2116.9 / 3229.2`**, driven by the high-spin 1G+1G wing `frac(|chi_eff| > 0.8)` rising from `0.0180` (`maxwell_0.01`) / `0.0179` (`null`) to `0.0263` (`uniform_0_1`) and `0.0241` (`maxwell_0.2`).)*
 
 ---
 
@@ -136,12 +187,36 @@ Comparing strictly on **`frac(chi_eff < 0)`** (and withdrawing the prior qualita
 | **Aligned early binaries**, `facc = 0.3` | `0.0000`–`0.0112` | $+0.47$ to $-0.47$ ($\sigma_m=0.4$) | **Far below** `0.24`–`0.42` with $\langle\chi_{\rm eff}\rangle \ge 0.47$ — **limited strictly to the aligned-disk accretion assumption**. |
 | **Aligned early binaries**, `facc = 1.0` | `0.0000`–`0.0000` | Negative (`-1.13` to `-2.03` at $\sigma_m=0.4$) | **Zero** negative fraction with $\langle\chi_{\rm eff}\rangle \ge 0.90$ — **limited strictly to the aligned-disk accretion assumption**. |
 
-No single pure-PBH channel in this parametric model simultaneously reproduces GWTC-4.0's `0.24`–`0.42` negative $\chi_{\rm eff}$ fraction **and** positive skewness.
+**Revision 2 withdrawal & fine `facc` scan (`data/eb_facc_scan.json.gz`):** Our Revision-1 statement that *"no single pure-PBH channel in this parametric model simultaneously reproduces GWTC-4.0's `0.24`–`0.42` negative $\chi_{\rm eff}$ fraction and positive skewness"* is **withdrawn** — it held only at the four coarsely scanned values $f_{\rm acc}\in\{0,0.1,0.3,1.0\}$. Running `solve_rev2.cpp --mode eb_facc_scan` (`20,000,000` trials/config, `19` values $f_{\rm acc}\in[0.030,0.120]$ step `0.005`, `2` values of $\sigma_m$, `6` birth-spin priors; cross-checked against `eb_iso_aligned` at `facc = 0.100` to `max |Δmean_chieff| = 0.00067`, `max |skew_hist - skew_rep| = 0.0189`, `max |lt0_hist - lt0_rep| = 0.000001`, `nan_bad = 0`) reveals a clear **matching band** where the $\Delta\ln M = f_{\rm acc}(m/30\,M_\odot) > 0.05$ alignment switch sweeps across the lognormal mass peak, mixing unaligned symmetric binaries with positively aligned heavier binaries.
+
+Table 6b — Aligned early-binary fine scan over $f_{\rm acc} \in [0.050, 0.100]$ (`maxwell_0.01`, $\sigma_m = 0.4$; full `[0.030, 0.120]` in `check_output.txt`):
+
+| `facc` | $\langle\chi_{\rm eff}\rangle$ | `frac(chi_eff < 0)` | Skewness | GWTC-4.0 band (`0.24`–`0.42`, skew $>0$) |
+|---:|---:|---:|---:|---|
+| `0.050` | `+0.0094` | `0.4703` | `+0.7440` | above `0.42` |
+| `0.055` | `+0.0155` | `0.4499` | `+0.7327` | above `0.42` |
+| `0.060` | `+0.0234` | `0.4255` | `+0.6594` | above `0.42` |
+| **`0.065`** | `+0.0330` | **`0.3946`** | **`+0.5528`** | **MATCH** |
+| **`0.070`** | `+0.0441` | **`0.3618`** | **`+0.4300`** | **MATCH** |
+| **`0.075`** | `+0.0564` | **`0.3261`** | **`+0.3034`** | **MATCH** |
+| **`0.080`** | `+0.0698` | **`0.2893`** | **`+0.1739`** | **MATCH** |
+| **`0.085`** | `+0.0838` | **`0.2534`** | **`+0.0538`** | **MATCH** |
+| `0.090` | `+0.0981` | `0.2194` | `-0.0566` | below `0.24`, neg. skew |
+| `0.095` | `+0.1130` | `0.1867` | `-0.1609` | below `0.24`, neg. skew |
+| `0.100` | `+0.1276` | `0.1578` | `-0.2544` | below `0.24`, neg. skew |
+
+Across all six birth-spin priors on the scanned `[0.030, 0.120]` grid (step `0.005`), the matching bands are:
+- **$\sigma_m = 0.4$:** `maxwell_0.01` `[0.065, 0.085]`; `maxwell_0.05` `[0.065, 0.075]`; `maxwell_0.1` `[0.065, 0.075]`; `maxwell_0.2` `[0.065, 0.070]`; `maxwell_0.4` `[0.065, 0.065]`; `uniform_0_1` `[0.065, 0.070]`.
+- **$\sigma_m = 0.8$:** `maxwell_0.01` `[0.040, 0.080]`; `maxwell_0.05` `[0.040, 0.080]`; `maxwell_0.1` `[0.040, 0.080]`; `maxwell_0.2` `[0.040, 0.070]`; `maxwell_0.4` `[0.045, 0.050]`; `uniform_0_1` `[0.040, 0.060]`.
+
+This confirms the reviewer's `facc = 0.07` (`0.3618`, `+0.4300`) and `facc = 0.08` (`0.2893`, `+0.1739`) values. That matching band is strictly a feature of the aligned-disk accretion prescription and its sharp $\Delta\ln M > 0.05$ alignment threshold; none of the isotropic early-binary or cluster configurations match `0.24`–`0.42` with positive skewness, and the four original scanned values $f_{\rm acc}\in\{0, 0.1, 0.3, 1.0\}$ miss the band.
 
 ---
 
-## 7. Scope Limits & What This Does *Not* Claim
+## 7. Scope Limits & Conclusions
 
+- All fixed-$f_{\rm acc}$ thresholds (Tables 4a, 5a, and 5b) apply **only when comparing birth-spin models at the same, exactly known accretion strength $f_{\rm acc}$**. Allowing $f_{\rm acc,ref}$ of the `maxwell_0.01` reference to vary raises early-binary $N_{3\sigma}$ by one to four orders of magnitude (Table 4b); profile-KL over $f_{\rm acc,ref}$ has **not** yet been computed for the cluster channel.
+- In aligned early binaries, the four coarse points $f_{\rm acc}\in\{0,0.1,0.3,1.0\}$ miss the GWTC-4.0 summary band (`0.24`–`0.42`, positive skew), whereas intermediate $f_{\rm acc}\in[0.065,0.085]$ ($\sigma_m=0.4$, `maxwell_0.01`; `[0.040, 0.080]` at $\sigma_m=0.8$) reproduces both summary statistics via the sharp $\Delta\ln M > 0.05$ alignment transition.
 - Does not include redshift-integrated cosmological Bondi-Hoyle accretion ODEs ($z_{\rm cut}$, $f_{\rm PBH}$), circumbinary secondary-boosted accretion ($q \to 1$), GW detector selection functions replacing $M_{\rm tot}^{2.2}$, eccentric/precession waveform systematics, or hierarchical Bayesian inference on individual GWTC-4.0 posteriors.
 - Cluster runs fix $\alpha = 4.0$, $n_{\rm merge} = 0.3N$, $N \in [256, 8192]$, and isotropic spin tilts at each pairing. Even at `M = 8,192` clusters/model, `CL300 facc=1` `maxwell_0.05` and `maxwell_0.1` remain below/near the permutation-null tail and are reported as lower limits only.
 

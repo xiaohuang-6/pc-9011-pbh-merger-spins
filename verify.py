@@ -3,14 +3,14 @@
 
 Zero external dependencies; compatible with Python 3.6+.
 Verifies:
-  1. data/manifest.json SHA-256 digests and byte lengths for all 24 .gz artifacts.
+  1. data/manifest.json SHA-256 digests and byte lengths for all 27 .gz artifacts.
   2. Strict RFC 8259 JSON parsing (rejects NaN / Infinity) across all .json.gz files.
   3. Independent GR/accretion invariants:
      - Bardeen (1970) ISCO, E_isco, L_isco, dchi/dlnM, RK4 vs analytic, dt/2,
        Thorne cap 0.998, AND exact closed-form Bardeen integral M*sqrt(r_isco)=const
        vs RK4 across [0, 0.99] x [0, 2.0].
-     - Source audit confirming solve.cpp lacks the IEEE-754 cbrt guard and both
-       solve_fixed.cpp and solve_rev1.cpp contain std::max(0.0, ...).
+     - Source audit confirming solve.cpp lacks the IEEE-754 cbrt guard and
+       solve_fixed.cpp, solve_rev1.cpp, solve_rev2.cpp contain std::max(0.0, ...).
      - Barausse-Rezzolla (2009) final spin, Barausse-Morozova-Rezzolla (2012) E_rad,
        Campanelli+ (2007) / Lousto-Zlochower (2012) recoil kick, NR benchmarks,
        test-particle limits, and 20,000-binary random bound sweep.
@@ -20,16 +20,25 @@ Verifies:
   6. Revision-1 isotropic vs aligned early-binary comparison (eb_iso_aligned.json.gz):
      - Schema, conservation, bounds, JSD recomputation, facc=0 exact identity,
        isotropic symmetry, aligned spin-up, and cross-check vs wave5 aligned EB.
-     - Noise-convolved N_3sigma (aligned & isotropic + same-model null).
+     - Noise-convolved N_3sigma at the SAME, exactly known f_acc (aligned, isotropic, null).
   7. Revision-1 high-cluster-count convergence audit (cluster_conv_facc{0,1}.json.gz):
      - M=8192 clusters/model, K=128 disjoint 64-cluster blocks, independent
        maxwell_0.01_null baseline (another 8192 clusters).
      - Whole-cluster block bootstrap 95% CIs (B=500, deterministic seed) and
-       1000-split disjoint-half permutation null (median & 95th percentile).
+       500-split disjoint-half permutation null (median & 95th percentile).
      - Strict resolution gate: reports LOWER LIMIT ONLY unless KL_obs > 3*KL_null_p95
        and bootstrap 2.5th percentile > KL_null_p95.
   8. Exact GWTC-4.0 chi_eff < 0 comparison across all channels (no definition mixing).
-  9. Runs 14 fail-closed in-memory tamper tests (must reject every perturbation).
+  9. Revision-2 fine early-binary f_acc scan (eb_facc_scan.json.gz):
+     - 19 f_acc values in [0.030, 0.120] (step 0.005) x 2 sigma_m x 6 spin models.
+     - Histogram skewness and frac(chi_eff < 0) consistency, cross-check at f_acc=0.100
+       vs eb_iso_aligned, and GWTC-4.0 matching band (0.24 <= f_lt0 <= 0.42, skew > 0).
+ 10. Revision-2 profile-KL early-binary thresholds (eb_ref_grid.json.gz):
+     - 152 maxwell_0.01 reference f_acc_ref values in [0, 2.0] (sigma_m=0.4, aligned
+       and isotropic), cross-checked at {0, 0.1, 0.3, 1.0} vs eb_iso_aligned.
+     - Minimizes KL(P_{model,f_acc}*G || P_{m0.01,f_acc_ref}*G) over f_acc_ref, with
+       strict 3x cross-run null gate (reports LOWER_LIMIT_ONLY where unresolved).
+ 11. Runs 18 fail-closed in-memory tamper tests (must reject every perturbation).
 """
 import copy
 import gzip
@@ -721,7 +730,179 @@ def check_cluster_conv(cl_data, expected_facc, Gs):
     }
 
 
-def run_tamper_tests(data_dir, manifest, fixed_tasks, wave5, eb_data, cl1_data, Gs):
+def check_eb_facc_scan(scan_data, eb_data):
+    if scan_data.get("problem") != "PC-9011" or scan_data.get("solver") != "solve_rev2.cpp" or scan_data.get("mode") != "eb_facc_scan":
+        raise ValueError("Bad eb_facc_scan header")
+    ms = scan_data["models"]
+    expected_faccs = [round(i * 0.005, 4) for i in range(6, 25)]  # 0.030..0.120 (19)
+    if len(ms) != len(expected_faccs) * 2 * len(SPIN_MODELS):
+        raise ValueError("Unexpected eb_facc_scan model count")
+    by_key = {(round(m["facc"], 4), m["sigma_m"], m["spin_model"]): m for m in ms}
+    if len(by_key) != len(ms):
+        raise ValueError("Duplicate keys in eb_facc_scan")
+    eb_map = {(m["facc"], m["sigma_m"], m["label"]): m for m in eb_data["models"]}
+    centers = [-1.0 + (i + 0.5) * 0.02 for i in range(100)]
+    max_skew_diff = 0.0
+    max_lt0_diff = 0.0
+    max_eb_diff = 0.0
+    matching = {}
+
+    for fa in expected_faccs:
+        for sm in SIGMAS:
+            base = by_key[(fa, sm, "maxwell_0.01")]["aligned"]
+            for sp in SPIN_MODELS:
+                s = by_key[(fa, sm, sp)]["aligned"]
+                _check_uw_obj(s, base, "eb_facc_scan %g %g %s" % (fa, sm, sp))
+                h = s["hist_chieff"]
+                n = s["n"]
+                lt0_h = sum(h[:50]) / n
+                dl0 = abs(lt0_h - s["frac_chieff_lt_0"])
+                if dl0 > 1e-4:
+                    raise ValueError("eb_facc_scan frac_chieff_lt_0 vs hist mismatch")
+                max_lt0_diff = max(max_lt0_diff, dl0)
+                mu = sum(c * x for c, x in zip(centers, h)) / n
+                var = sum((c - mu) ** 2 * x for c, x in zip(centers, h)) / n
+                sd = math.sqrt(max(0.0, var))
+                sk_h = sum((c - mu) ** 3 * x for c, x in zip(centers, h)) / (n * sd ** 3)
+                dsk = abs(sk_h - s["skew_chieff"])
+                if dsk > 0.05:
+                    raise ValueError("eb_facc_scan skew_chieff vs hist mismatch: %.4f" % dsk)
+                max_skew_diff = max(max_skew_diff, dsk)
+                if abs(fa - 0.1) < 1e-9:
+                    d_eb = abs(s["mean_chieff"] - eb_map[(0.1, sm, sp)]["aligned"]["mean_chieff"])
+                    if d_eb > 0.005:
+                        raise ValueError("eb_facc_scan facc=0.100 vs eb_iso_aligned mismatch: %.5f" % d_eb)
+                    max_eb_diff = max(max_eb_diff, d_eb)
+
+    for sm in SIGMAS:
+        for sp in SPIN_MODELS:
+            hits = []
+            for fa in expected_faccs:
+                s = by_key[(fa, sm, sp)]["aligned"]
+                if 0.24 <= s["frac_chieff_lt_0"] <= 0.42 and s["skew_chieff"] > 0.0:
+                    hits.append((fa, s["frac_chieff_lt_0"], s["skew_chieff"], s["mean_chieff"]))
+            matching[(sm, sp)] = hits
+
+    # Verify reviewer-cited points (facc=0.070 and 0.080, sigma_m=0.4, maxwell_0.01) lie inside matching band
+    hit_faccs = {h[0] for h in matching[(0.4, "maxwell_0.01")]}
+    if 0.07 not in hit_faccs or 0.08 not in hit_faccs:
+        raise ValueError("Expected facc=0.07 and 0.08 inside sigma_m=0.4 maxwell_0.01 matching band")
+
+    return {
+        "faccs": expected_faccs,
+        "by_key": by_key,
+        "matching": matching,
+        "max_skew_diff": max_skew_diff,
+        "max_lt0_diff": max_lt0_diff,
+        "max_eb_diff": max_eb_diff,
+    }
+
+
+def profile_kl_min(p_model, ref_probs, ref_faccs, kl_fixed):
+    best_kl = None
+    best_f = None
+    for rf, pq in zip(ref_faccs, ref_probs):
+        k = kl_prob(p_model, pq)
+        if best_kl is None or k < best_kl:
+            best_kl = k
+            best_f = rf
+    if best_kl > kl_fixed + 1e-12:
+        raise ValueError("Profile KL exceeds fixed-facc KL: %.6e > %.6e" % (best_kl, kl_fixed))
+    return best_kl, best_f
+
+
+def check_eb_profile_kl(eb_data, ref_data, Gs):
+    if ref_data.get("problem") != "PC-9011" or ref_data.get("solver") != "solve_rev2.cpp" or ref_data.get("mode") != "eb_ref_grid":
+        raise ValueError("Bad eb_ref_grid header")
+    if ref_data.get("sigma_m") != 0.4 or ref_data.get("spin_model") != "maxwell_0.01":
+        raise ValueError("Unexpected eb_ref_grid params")
+    refs = ref_data["refs"]
+    if len(refs) != 152:
+        raise ValueError("Expected 152 ref grid points")
+    rfaccs = [round(r["facc_ref"], 4) for r in refs]
+    if rfaccs != sorted(set(rfaccs)) or rfaccs[0] != 0.0 or rfaccs[-1] != 2.0:
+        raise ValueError("Bad eb_ref_grid facc_ref ordering/bounds")
+
+    ref_map = {}
+    base_al = refs[0]["aligned"]
+    base_is = refs[0]["isotropic"]
+    for r, rf in zip(refs, rfaccs):
+        ref_map[rf] = r
+        _check_uw_obj(r["aligned"], base_al, "eb_ref_grid %g aligned" % rf)
+        _check_uw_obj(r["isotropic"], base_is, "eb_ref_grid %g isotropic" % rf)
+        if rf == 0.0:
+            if r["aligned"]["hist_chieff"] != r["isotropic"]["hist_chieff"] or abs(r["aligned"]["mean_chieff"] - r["isotropic"]["mean_chieff"]) > 1e-12:
+                raise ValueError("eb_ref_grid facc_ref=0 aligned vs isotropic mismatch")
+        if abs(r["isotropic"]["mean_chieff"]) > 0.01:
+            raise ValueError("eb_ref_grid isotropic symmetry violated at %g" % rf)
+        if not (0.495 < r["isotropic"]["frac_chieff_lt_0"] < 0.505):
+            raise ValueError("eb_ref_grid isotropic frac_chieff_lt_0 out of bounds at %g" % rf)
+
+    eb_map = {(m["facc"], m["sigma_m"], m["label"]): m for m in eb_data["models"]}
+    max_eb_diff = 0.0
+    for fa in FACCS:
+        for ori in ("aligned", "isotropic"):
+            d = abs(ref_map[fa][ori]["mean_chieff"] - eb_map[(fa, 0.4, "maxwell_0.01")][ori]["mean_chieff"])
+            if d > 0.005:
+                raise ValueError("eb_ref_grid vs eb_iso_aligned mismatch at facc=%g %s: %.5f" % (fa, ori, d))
+            max_eb_diff = max(max_eb_diff, d)
+
+    ref_probs = {
+        ori: {s: [norm_prob(conv_raw(r[ori]["hist_chieff"], Gs[s])) for r in refs] for s in SIGMA_MEAS}
+        for ori in ("aligned", "isotropic")
+    }
+    null_info = {}
+    rows = {}
+    for ori in ("isotropic", "aligned"):
+        for fa in FACCS:
+            ri = rfaccs.index(fa)
+            bf = {s: norm_prob(conv_raw(eb_map[(fa, 0.4, "maxwell_0.01")][ori]["hist_chieff"], Gs[s])) for s in SIGMA_MEAS}
+            bn = {s: norm_prob(conv_raw(eb_map[(fa, 0.4, "maxwell_0.01_null")][ori]["hist_chieff"], Gs[s])) for s in SIGMA_MEAS}
+            null_info[(ori, fa)] = {}
+            for s in SIGMA_MEAS:
+                kl_int = kl_prob(bn[s], bf[s])
+                kl_x1 = kl_prob(bf[s], ref_probs[ori][s][ri])
+                kl_x2 = kl_prob(bn[s], ref_probs[ori][s][ri])
+                kl_nmax = max(kl_int, kl_x1, kl_x2)
+                null_info[(ori, fa)][s] = {"kl_null_max": kl_nmax, "n3_null_max": 4.5 / kl_nmax}
+            for lab in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1", "maxwell_0.01_null"):
+                for s in SIGMA_MEAS:
+                    pm = norm_prob(conv_raw(eb_map[(fa, 0.4, lab)][ori]["hist_chieff"], Gs[s]))
+                    kl_fix = kl_prob(pm, bf[s])
+                    kl_fix_grid = kl_prob(pm, ref_probs[ori][s][ri])
+                    kl_prof, f_star = profile_kl_min(pm, ref_probs[ori][s], rfaccs, kl_fix_grid)
+                    if lab != "maxwell_0.01_null" and f_star >= rfaccs[-1]:
+                        raise ValueError("Profile minimum hit upper boundary for %s %g %s %.2f" % (ori, fa, lab, s))
+                    if lab == "maxwell_0.01_null" and abs(f_star - fa) > 1e-9:
+                        raise ValueError("Null minimum shifted off facc: %s %g %.2f -> %g" % (ori, fa, s, f_star))
+                    kn = null_info[(ori, fa)][s]["kl_null_max"]
+                    ratio_null = kl_prof / kn
+                    resolved = (lab == "maxwell_0.01_null") or (ratio_null > NULL_MULT_GATE)
+                    rows[(ori, fa, lab, s)] = {
+                        "n3_fixed": 4.5 / kl_fix,
+                        "n3_prof": 4.5 / kl_prof,
+                        "kl_prof": kl_prof,
+                        "f_star": f_star,
+                        "ratio_null": ratio_null,
+                        "status": "RESOLVED" if resolved else "LOWER_LIMIT_ONLY",
+                        "n3_lower_limit": 4.5 / (NULL_MULT_GATE * kn),
+                    }
+
+    # Verify isotropic degeneracy amplification at facc=0 and facc=0.1 (maxwell_0.05, sigma_meas=0.05)
+    if rows[("isotropic", 0.0, "maxwell_0.05", 0.05)]["n3_prof"] < 100.0 * rows[("isotropic", 0.0, "maxwell_0.05", 0.05)]["n3_fixed"]:
+        raise ValueError("Expected strong profile-KL degeneracy at facc=0 isotropic maxwell_0.05")
+    if rows[("isotropic", 0.1, "maxwell_0.05", 0.05)]["n3_prof"] < 20.0 * rows[("isotropic", 0.1, "maxwell_0.05", 0.05)]["n3_fixed"]:
+        raise ValueError("Expected strong profile-KL degeneracy at facc=0.1 isotropic maxwell_0.05")
+
+    return {
+        "nref": len(refs),
+        "max_eb_diff": max_eb_diff,
+        "null_info": null_info,
+        "rows": rows,
+    }
+
+
+def run_tamper_tests(data_dir, manifest, fixed_tasks, wave5, eb_data, cl1_data, scan_data, ref_data, Gs):
     def expect_fail(name, fn):
         try:
             fn()
@@ -822,6 +1003,30 @@ def run_tamper_tests(data_dir, manifest, fixed_tasks, wave5, eb_data, cl1_data, 
         check_cluster_conv(cl, 1.0, Gs)
     tests.append(("cluster_conv_block_sum_mismatch", t14))
 
+    def t15():
+        sc = copy.deepcopy(scan_data)
+        for m in sc["models"]:
+            if abs(m["facc"] - 0.1) < 1e-9 and m["sigma_m"] == 0.4 and m["spin_model"] == "maxwell_0.01":
+                m["aligned"]["mean_chieff"] += 0.01
+        check_eb_facc_scan(sc, eb_data)
+    tests.append(("eb_facc_scan_crosscheck_mismatch", t15))
+
+    def t16():
+        sc = copy.deepcopy(scan_data)
+        sc["models"][0]["aligned"]["skew_chieff"] += 0.2
+        check_eb_facc_scan(sc, eb_data)
+    tests.append(("eb_facc_scan_skew_mismatch", t16))
+
+    def t17():
+        rf = copy.deepcopy(ref_data)
+        rf["refs"][0]["isotropic"]["hist_chieff"][50] += 10.0
+        check_eb_profile_kl(eb_data, rf, Gs)
+    tests.append(("eb_ref_grid_facc0_identity_break", t17))
+
+    def t18():
+        profile_kl_min([0.5, 0.5], [[0.9, 0.1]], [0.0], kl_fixed=0.01)
+    tests.append(("eb_profile_kl_bound_violation", t18))
+
     passed = 0
     for name, fn in tests:
         if expect_fail(name, fn):
@@ -843,14 +1048,20 @@ def main():
     eb_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "eb_iso_aligned.json.gz"), "rb").read()).decode("utf-8"))
     cl0_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "cluster_conv_facc0.json.gz"), "rb").read()).decode("utf-8"))
     cl1_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "cluster_conv_facc1.json.gz"), "rb").read()).decode("utf-8"))
+    scan_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "eb_facc_scan.json.gz"), "rb").read()).decode("utf-8"))
+    ref_data = strict_json_loads(gzip.decompress(open(os.path.join(data_dir, "eb_ref_grid.json.gz"), "rb").read()).decode("utf-8"))
 
     s_orig = gzip.decompress(open(os.path.join(data_dir, "solve.cpp.gz"), "rb").read()).decode("utf-8")
     s_fix = gzip.decompress(open(os.path.join(data_dir, "solve_fixed.cpp.gz"), "rb").read()).decode("utf-8")
     s_rev1 = gzip.decompress(open(os.path.join(data_dir, "solve_rev1.cpp.gz"), "rb").read()).decode("utf-8")
+    s_rev2 = gzip.decompress(open(os.path.join(data_dir, "solve_rev2.cpp.gz"), "rb").read()).decode("utf-8")
     assert "std::sqrt((3 - z1)" in s_orig
     assert "std::max(0.0, (3 - z1)" in s_fix
     assert "std::max(0.0, (3 - z1)" in s_rev1
+    assert "std::max(0.0, (3 - z1)" in s_rev2
     assert "(!isotropic && al1)" in s_rev1
+    assert "(!isotropic && al1)" in s_rev2
+    assert "run_eb_facc_scan" in s_rev2 and "run_eb_ref_grid" in s_rev2
 
     Gs = {s: gauss_matrix(100, s) for s in SIGMA_MEAS}
     phys = check_physics()
@@ -859,7 +1070,9 @@ def main():
     eb_res = check_eb_iso_aligned(eb_data, wave5, Gs)
     cl0_res = check_cluster_conv(cl0_data, 0.0, Gs)
     cl1_res = check_cluster_conv(cl1_data, 1.0, Gs)
-    t_pass, t_tot, t_names = run_tamper_tests(data_dir, manifest, fixed_tasks, wave5, eb_data, cl1_data, Gs)
+    scan_res = check_eb_facc_scan(scan_data, eb_data)
+    prof_res = check_eb_profile_kl(eb_data, ref_data, Gs)
+    t_pass, t_tot, t_names = run_tamper_tests(data_dir, manifest, fixed_tasks, wave5, eb_data, cl1_data, scan_data, ref_data, Gs)
 
     print("PC-009011 VERIFICATION: PASS")
     print("manifest_files=%d (all SHA-256 + byte lengths verified; strict RFC 8259 JSON)" % manifest["file_count"])
@@ -869,7 +1082,7 @@ def main():
         phys["nr_q1_nonspin_chif"], phys["nr_q1_nonspin_erad"], phys["nr_superkick_vmax"],
         phys["fuzz_max_vk"], phys["fuzz_max_erad"]))
     print("physics_rate_identity: max_rel_err=%.3e" % phys["rate_identity_max_rel_err"])
-    print("solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp + solve_rev1.cpp guarded; isotropic EB flag present")
+    print("solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp + solve_rev1.cpp + solve_rev2.cpp guarded; isotropic EB + rev2 scan/ref flags present")
     print("fixed_grid: tasks=16 configs=192 raw_eb=%d raw_cl=%d tail_iw=%d nan_bad=0" % (
         grid["total_raw_eb"], grid["total_raw_cl"], grid["tail_iw_total"]))
     print("fixed_invariants: max_hist_sum_rel=%.3e max_mean_hist_diff=%.5f max_jsd_diff=%.3e min_neff_ratio_eb_dw=%.6f min_neff_ratio_cl_dw=%.6f" % (
@@ -887,7 +1100,7 @@ def main():
         eb_res["al_lt0_ranges"][0.1][0], eb_res["al_lt0_ranges"][0.1][1],
         eb_res["al_lt0_ranges"][0.3][0], eb_res["al_lt0_ranges"][0.3][1],
         eb_res["al_lt0_ranges"][1.0][0], eb_res["al_lt0_ranges"][1.0][1]))
-    print("eb_noise_convolved_N3sigma (sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):")
+    print("eb_noise_convolved_N3sigma (same, exactly known f_acc; sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):")
     nt = eb_res["n3_table"]
     for ori in ("aligned", "isotropic"):
         for fa in FACCS:
@@ -896,8 +1109,40 @@ def main():
             for lab in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1", "maxwell_0.01_null"):
                 v = nt[(ori, fa, lab)]
                 print("  EB_%-9s_facc%-3g_%-17s: %.1f / %.1f / %.1f" % (ori, fa, lab, v[0.02], v[0.05], v[0.10]))
+    print("eb_facc_scan (aligned, facc in [0.030, 0.120] step 0.005, trials_per_cfg=%d, max_eb_diff=%.5f, max_skew_diff=%.4f, max_lt0_diff=%.6f):" % (
+        scan_data["trials_per_config"], scan_res["max_eb_diff"], scan_res["max_skew_diff"], scan_res["max_lt0_diff"]))
+    for sm in SIGMAS:
+        parts = []
+        for sp in SPIN_MODELS:
+            hs = scan_res["matching"][(sm, sp)]
+            if hs:
+                parts.append("%s=[%.3f,%.3f]" % (sp, hs[0][0], hs[-1][0]))
+            else:
+                parts.append("%s=none" % sp)
+        print("  match_band sigma_m=%.1f: %s" % (sm, " ".join(parts)))
+    for fa in scan_res["faccs"]:
+        s = scan_res["by_key"][(fa, 0.4, "maxwell_0.01")]["aligned"]
+        tag = " MATCH" if (0.24 <= s["frac_chieff_lt_0"] <= 0.42 and s["skew_chieff"] > 0.0) else ""
+        print("  scan_sig0.4_m0.01 facc=%.3f: mean=%+.4f lt0=%.4f skew=%+.4f%s" % (
+            fa, s["mean_chieff"], s["frac_chieff_lt_0"], s["skew_chieff"], tag))
+    print("eb_profile_kl_N3sigma (min over facc_ref in [0, 2.0], nref=%d, trials_per_cfg=%d, max_eb_diff=%.5f, sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):" % (
+        prof_res["nref"], ref_data["trials_per_config"], prof_res["max_eb_diff"]))
+    for ori in ("isotropic", "aligned"):
+        for fa in FACCS:
+            ni = prof_res["null_info"][(ori, fa)]
+            print("  PROF_%-9s_facc%-3g_null_max      : %.0f / %.0f / %.0f" % (
+                ori, fa, ni[0.02]["n3_null_max"], ni[0.05]["n3_null_max"], ni[0.10]["n3_null_max"]))
+            for lab in ("maxwell_0.05", "maxwell_0.1", "maxwell_0.2", "uniform_0_1", "maxwell_0.01_null"):
+                cells = []
+                for s in SIGMA_MEAS:
+                    r = prof_res["rows"][(ori, fa, lab, s)]
+                    if r["status"] == "RESOLVED":
+                        cells.append("%.1f@%.3f" % (r["n3_prof"], r["f_star"]))
+                    else:
+                        cells.append(">%.1f(raw=%.1f@%.3f,%.1fx)" % (r["n3_lower_limit"], r["n3_prof"], r["f_star"], r["ratio_null"]))
+                print("  PROF_%-9s_facc%-3g_%-17s: %s" % (ori, fa, lab, " / ".join(cells)))
     for tag, res in (("CL300_facc0", cl0_res), ("CL300_facc1", cl1_res)):
-        print("cluster_conv_%s (M=8192/model, K=128 blocks x 64 clusters, m001_raw=%d, null_raw=%d, B=%d):" % (
+        print("cluster_conv_%s (same, exactly known f_acc; M=8192/model, K=128 blocks x 64 clusters, m001_raw=%d, null_raw=%d, B=%d):" % (
             tag, res["m001_raw"], res["null_raw"], BOOT_B))
         for s in SIGMA_MEAS:
             ni = res["null_info"][s]

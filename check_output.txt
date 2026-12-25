@@ -1,21 +1,21 @@
 PC-009011 VERIFICATION: PASS
-manifest_files=24 (all SHA-256 + byte lengths verified; strict RFC 8259 JSON)
+manifest_files=27 (all SHA-256 + byte lengths verified; strict RFC 8259 JSON)
 physics_bardeen: max_err_analytic=6.082e-10 max_err_dt2=5.706e-10 exact_vs_rk4=1.512e-09 thorne_cap=0.998
 physics_remnant: q1_chif=0.68646 q1_erad=0.04827 superkick_vmax=3309.98 km/s fuzz20k_max_vk=3127.0 km/s fuzz20k_max_erad=0.08938
 physics_rate_identity: max_rel_err=8.976e-16
-solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp + solve_rev1.cpp guarded; isotropic EB flag present
+solver_patch_audit: solve.cpp unguarded sqrt((3-z1)*...) confirmed; solve_fixed.cpp + solve_rev1.cpp + solve_rev2.cpp guarded; isotropic EB + rev2 scan/ref flags present
 fixed_grid: tasks=16 configs=192 raw_eb=3910993 raw_cl=31853385 tail_iw=18 nan_bad=0
 fixed_invariants: max_hist_sum_rel=7.887e-08 max_mean_hist_diff=0.00670 max_jsd_diff=4.976e-07 min_neff_ratio_eb_dw=0.000254 min_neff_ratio_cl_dw=0.000279
 wave5_audit: eb_clean=192/192 cl_fully_clean=99/192 cl_kl_only_nan=38/192 cl_direct_nan=55/192
 wave5_crosscheck: max_eb_uw_ce=0.00752 max_eb_uw_ace=0.00552 max_eb_uw_f01=0.00707 max_cl_uw_ce=0.00432 max_cl_uw_f01=0.03659 results10_dw_overflow_frac=0.99447
 eb_iso_aligned: configs=56 trials_per_cfg=20000000 tail_iw=226 max_wave5_aligned_diff=0.00071
 gwtc4_frac_chieff_lt_0: CL_all=[0.4947, 0.5044] EB_iso_all=[0.4991, 0.5013] EB_al_facc0=[0.4992, 0.5013] EB_al_facc0.1=[0.1576, 0.1885] EB_al_facc0.3=[0.0000, 0.0112] EB_al_facc1=[0.0000, 0.0000]
-eb_noise_convolved_N3sigma (sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):
+eb_noise_convolved_N3sigma (same, exactly known f_acc; sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):
   EB_aligned  _facc0  _maxwell_0.05     : 6.8 / 99.1 / 1230.0
   EB_aligned  _facc0  _maxwell_0.1      : 1.1 / 9.7 / 87.4
   EB_aligned  _facc0  _maxwell_0.2      : 0.2 / 1.5 / 9.2
   EB_aligned  _facc0  _uniform_0_1      : 0.1 / 0.5 / 2.3
-  EB_aligned  _facc0  _maxwell_0.01_null: 15057824.6 / 82623694.9 / 321641313.1
+  EB_aligned  _facc0  _maxwell_0.01_null: 15057824.6 / 82623695.2 / 321641307.0
   EB_aligned  _facc0.1_maxwell_0.05     : 34.7 / 57.0 / 126.8
   EB_aligned  _facc0.1_maxwell_0.1      : 6.9 / 11.1 / 23.6
   EB_aligned  _facc0.1_maxwell_0.2      : 1.6 / 2.7 / 5.1
@@ -46,7 +46,78 @@ eb_noise_convolved_N3sigma (sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):
   EB_isotropic_facc1  _maxwell_0.2      : 1618.6 / 1833.1 / 2471.8
   EB_isotropic_facc1  _uniform_0_1      : 782.7 / 928.9 / 1318.1
   EB_isotropic_facc1  _maxwell_0.01_null: 208826.8 / 557567.2 / 1541927.9
-cluster_conv_CL300_facc0 (M=8192/model, K=128 blocks x 64 clusters, m001_raw=5648018, null_raw=5520330, B=500):
+eb_facc_scan (aligned, facc in [0.030, 0.120] step 0.005, trials_per_cfg=20000000, max_eb_diff=0.00067, max_skew_diff=0.0189, max_lt0_diff=0.000001):
+  match_band sigma_m=0.4: maxwell_0.01=[0.065,0.085] maxwell_0.05=[0.065,0.075] maxwell_0.1=[0.065,0.075] maxwell_0.2=[0.065,0.070] maxwell_0.4=[0.065,0.065] uniform_0_1=[0.065,0.070]
+  match_band sigma_m=0.8: maxwell_0.01=[0.040,0.080] maxwell_0.05=[0.040,0.080] maxwell_0.1=[0.040,0.080] maxwell_0.2=[0.040,0.070] maxwell_0.4=[0.045,0.050] uniform_0_1=[0.040,0.060]
+  scan_sig0.4_m0.01 facc=0.030: mean=+0.0003 lt0=0.4994 skew=+0.1689
+  scan_sig0.4_m0.01 facc=0.035: mean=+0.0009 lt0=0.4980 skew=+0.3426
+  scan_sig0.4_m0.01 facc=0.040: mean=+0.0026 lt0=0.4917 skew=+0.5418
+  scan_sig0.4_m0.01 facc=0.045: mean=+0.0053 lt0=0.4830 skew=+0.6853
+  scan_sig0.4_m0.01 facc=0.050: mean=+0.0094 lt0=0.4703 skew=+0.7440
+  scan_sig0.4_m0.01 facc=0.055: mean=+0.0155 lt0=0.4499 skew=+0.7327
+  scan_sig0.4_m0.01 facc=0.060: mean=+0.0234 lt0=0.4255 skew=+0.6594
+  scan_sig0.4_m0.01 facc=0.065: mean=+0.0330 lt0=0.3946 skew=+0.5528 MATCH
+  scan_sig0.4_m0.01 facc=0.070: mean=+0.0441 lt0=0.3618 skew=+0.4300 MATCH
+  scan_sig0.4_m0.01 facc=0.075: mean=+0.0564 lt0=0.3261 skew=+0.3034 MATCH
+  scan_sig0.4_m0.01 facc=0.080: mean=+0.0698 lt0=0.2893 skew=+0.1739 MATCH
+  scan_sig0.4_m0.01 facc=0.085: mean=+0.0838 lt0=0.2534 skew=+0.0538 MATCH
+  scan_sig0.4_m0.01 facc=0.090: mean=+0.0981 lt0=0.2194 skew=-0.0566
+  scan_sig0.4_m0.01 facc=0.095: mean=+0.1130 lt0=0.1867 skew=-0.1609
+  scan_sig0.4_m0.01 facc=0.100: mean=+0.1276 lt0=0.1578 skew=-0.2544
+  scan_sig0.4_m0.01 facc=0.105: mean=+0.1420 lt0=0.1318 skew=-0.3312
+  scan_sig0.4_m0.01 facc=0.110: mean=+0.1562 lt0=0.1095 skew=-0.3933
+  scan_sig0.4_m0.01 facc=0.115: mean=+0.1702 lt0=0.0894 skew=-0.4465
+  scan_sig0.4_m0.01 facc=0.120: mean=+0.1834 lt0=0.0733 skew=-0.4799
+eb_profile_kl_N3sigma (min over facc_ref in [0, 2.0], nref=152, trials_per_cfg=20000000, max_eb_diff=0.00048, sigma_m=0.4, sigma_meas = 0.02 / 0.05 / 0.10):
+  PROF_isotropic_facc0  _null_max      : 4866755 / 26436151 / 102800405
+  PROF_isotropic_facc0  _maxwell_0.05     : 13633.2@0.032 / 388889.8@0.032 / 9502230.1@0.032
+  PROF_isotropic_facc0  _maxwell_0.1      : 5065.4@0.075 / 21642.1@0.075 / 280525.6@0.075
+  PROF_isotropic_facc0  _maxwell_0.2      : 4035.1@0.175 / 7006.1@0.170 / 29516.5@0.170
+  PROF_isotropic_facc0  _uniform_0_1      : 304.2@0.350 / 375.1@0.340 / 712.1@0.340
+  PROF_isotropic_facc0  _maxwell_0.01_null: 4866755.5@0.000 / 26436151.5@0.000 / 102800405.1@0.000
+  PROF_isotropic_facc0.1_null_max      : 131463 / 609735 / 2048781
+  PROF_isotropic_facc0.1_maxwell_0.05     : 3158.1@0.130 / 5462.2@0.130 / 21918.8@0.130
+  PROF_isotropic_facc0.1_maxwell_0.1      : 1531.0@0.170 / 2290.9@0.170 / 7099.9@0.170
+  PROF_isotropic_facc0.1_maxwell_0.2      : 3028.7@0.270 / 3935.9@0.270 / 8368.6@0.270
+  PROF_isotropic_facc0.1_uniform_0_1      : 1327.0@0.430 / 1565.0@0.420 / 2677.9@0.420
+  PROF_isotropic_facc0.1_maxwell_0.01_null: 131463.5@0.100 / 609734.6@0.100 / 3532494.5@0.100
+  PROF_isotropic_facc0.3_null_max      : 91860 / 255099 / 633764
+  PROF_isotropic_facc0.3_maxwell_0.05     : 20812.1@0.330 / 26996.4@0.330 / 52170.1@0.330
+  PROF_isotropic_facc0.3_maxwell_0.1      : 6053.5@0.370 / 7461.8@0.370 / 13863.6@0.370
+  PROF_isotropic_facc0.3_maxwell_0.2      : 4561.7@0.460 / 5739.6@0.470 / 11659.3@0.470
+  PROF_isotropic_facc0.3_uniform_0_1      : 17735.5@0.610 / 23180.8@0.610 / 39065.1@0.610
+  PROF_isotropic_facc0.3_maxwell_0.01_null: 114262.8@0.300 / 415068.0@0.300 / 1066690.8@0.300
+  PROF_isotropic_facc1  _null_max      : 187420 / 436628 / 947369
+  PROF_isotropic_facc1  _maxwell_0.05     : >62473.4(raw=138232.8@1.040,1.4x) / >145542.6(raw=365999.8@1.040,1.2x) / >315789.8(raw=964214.6@1.040,1.0x)
+  PROF_isotropic_facc1  _maxwell_0.1      : >62473.4(raw=117923.0@1.080,1.6x) / >145542.6(raw=239376.6@1.080,1.8x) / >315789.8(raw=445279.9@1.080,2.1x)
+  PROF_isotropic_facc1  _maxwell_0.2      : >62473.4(raw=163511.5@1.180,1.1x) / >145542.6(raw=306604.4@1.180,1.4x) / >315789.8(raw=469911.9@1.180,2.0x)
+  PROF_isotropic_facc1  _uniform_0_1      : 55758.0@1.280 / 98358.9@1.280 / 201531.1@1.260
+  PROF_isotropic_facc1  _maxwell_0.01_null: 268186.0@1.000 / 824038.6@1.000 / 1722609.2@1.000
+  PROF_aligned  _facc0  _null_max      : 4866755 / 26436151 / 102800405
+  PROF_aligned  _facc0  _maxwell_0.05     : 2246.1@0.032 / 12140.9@0.032 / 170900.8@0.032
+  PROF_aligned  _facc0  _maxwell_0.1      : 37.0@0.055 / 115.5@0.055 / 541.1@0.050
+  PROF_aligned  _facc0  _maxwell_0.2      : 2.2@0.085 / 7.4@0.075 / 25.1@0.065
+  PROF_aligned  _facc0  _uniform_0_1      : 0.4@0.085 / 1.6@0.085 / 4.9@0.080
+  PROF_aligned  _facc0  _maxwell_0.01_null: 4866755.5@0.000 / 26436151.5@0.000 / 102800405.1@0.000
+  PROF_aligned  _facc0.1_null_max      : 270068 / 868179 / 2661664
+  PROF_aligned  _facc0.1_maxwell_0.05     : 64.0@0.115 / 115.0@0.110 / 287.6@0.110
+  PROF_aligned  _facc0.1_maxwell_0.1      : 12.2@0.130 / 22.2@0.128 / 49.2@0.124
+  PROF_aligned  _facc0.1_maxwell_0.2      : 2.6@0.160 / 5.3@0.160 / 10.1@0.155
+  PROF_aligned  _facc0.1_uniform_0_1      : 0.8@0.165 / 2.0@0.190 / 3.7@0.185
+  PROF_aligned  _facc0.1_maxwell_0.01_null: 270067.8@0.100 / 868179.2@0.100 / 3348706.0@0.100
+  PROF_aligned  _facc0.3_null_max      : 288904 / 831864 / 2618705
+  PROF_aligned  _facc0.3_maxwell_0.05     : 540.8@0.340 / 804.2@0.340 / 1827.0@0.340
+  PROF_aligned  _facc0.3_maxwell_0.1      : 167.1@0.380 / 250.8@0.380 / 660.8@0.380
+  PROF_aligned  _facc0.3_maxwell_0.2      : 102.7@0.500 / 162.8@0.490 / 488.3@0.490
+  PROF_aligned  _facc0.3_uniform_0_1      : 81.7@0.630 / 172.4@0.630 / 454.5@0.620
+  PROF_aligned  _facc0.3_maxwell_0.01_null: 288903.5@0.300 / 831863.8@0.300 / 2618704.6@0.300
+  PROF_aligned  _facc1  _null_max      : 389475 / 1624826 / 8888519
+  PROF_aligned  _facc1  _maxwell_0.05     : 6927.8@1.040 / 9621.1@1.040 / 21588.2@1.040
+  PROF_aligned  _facc1  _maxwell_0.1      : 1978.9@1.100 / 3346.8@1.120 / 15286.9@1.120
+  PROF_aligned  _facc1  _maxwell_0.2      : 889.9@1.240 / 2057.1@1.260 / 10862.4@1.260
+  PROF_aligned  _facc1  _uniform_0_1      : 6501.6@1.380 / 25152.5@1.380 / 114132.7@1.400
+  PROF_aligned  _facc1  _maxwell_0.01_null: 703502.5@1.000 / 2883427.8@1.000 / 21353824.0@1.000
+cluster_conv_CL300_facc0 (same, exactly known f_acc; M=8192/model, K=128 blocks x 64 clusters, m001_raw=5648018, null_raw=5520330, B=500):
   sigma=0.02 NULL direct=145743 perm_p95=48426 (KL_direct=3.088e-05 KL_perm_med=2.195e-05 KL_perm_p95=9.293e-05)
     maxwell_0.05 RESOLVED         N3=156.0 [147.4, 162.7] obs/null95=310.4x
     maxwell_0.1  RESOLVED         N3=53.1 [51.2, 55.2] obs/null95=911.5x
@@ -62,7 +133,7 @@ cluster_conv_CL300_facc0 (M=8192/model, K=128 blocks x 64 clusters, m001_raw=564
     maxwell_0.1  RESOLVED         N3=2402.2 [2264.6, 2504.7] obs/null95=51.0x
     maxwell_0.2  RESOLVED         N3=303.7 [281.7, 329.8] obs/null95=403.5x
     uniform_0_1  RESOLVED         N3=62.4 [59.0, 66.2] obs/null95=1962.4x
-cluster_conv_CL300_facc1 (M=8192/model, K=128 blocks x 64 clusters, m001_raw=5627480, null_raw=5720143, B=500):
+cluster_conv_CL300_facc1 (same, exactly known f_acc; M=8192/model, K=128 blocks x 64 clusters, m001_raw=5627480, null_raw=5720143, B=500):
   sigma=0.02 NULL direct=139459 perm_p95=16954 (KL_direct=3.227e-05 KL_perm_med=4.405e-05 KL_perm_p95=2.654e-04)
     maxwell_0.05 LOWER_LIMIT_ONLY N3>9154.7 (raw=54468.5, obs/null95=0.3x)
     maxwell_0.1  LOWER_LIMIT_ONLY N3>5306.1 (raw=12281.5, obs/null95=1.4x)
@@ -78,4 +149,4 @@ cluster_conv_CL300_facc1 (M=8192/model, K=128 blocks x 64 clusters, m001_raw=562
     maxwell_0.1  LOWER_LIMIT_ONLY N3>12075.8 (raw=24297.8, obs/null95=1.4x)
     maxwell_0.2  RESOLVED         N3=5524.5 [3865.2, 6230.7] obs/null95=6.2x
     uniform_0_1  RESOLVED         N3=3229.2 [2293.5, 3657.6] obs/null95=10.5x
-tamper_tests: 14/14 rejected (manifest_sha256_corrupt, mean_chieff_hist_mismatch, fraction_ordering_violation, hist_sum_conservation_break, kish_neff_bound_violation, jsd_recomputation_mismatch, strict_rfc8259_nan_reject, cluster_retention_monotonicity, thorne_spin_bound_violation, wave5_hpc_crosscheck_mismatch, eb_isotropic_symmetry_violation, eb_facc0_al_iso_mismatch, cluster_null_threshold_gate, cluster_conv_block_sum_mismatch)
+tamper_tests: 18/18 rejected (manifest_sha256_corrupt, mean_chieff_hist_mismatch, fraction_ordering_violation, hist_sum_conservation_break, kish_neff_bound_violation, jsd_recomputation_mismatch, strict_rfc8259_nan_reject, cluster_retention_monotonicity, thorne_spin_bound_violation, wave5_hpc_crosscheck_mismatch, eb_isotropic_symmetry_violation, eb_facc0_al_iso_mismatch, cluster_null_threshold_gate, cluster_conv_block_sum_mismatch, eb_facc_scan_crosscheck_mismatch, eb_facc_scan_skew_mismatch, eb_ref_grid_facc0_identity_break, eb_profile_kl_bound_violation)

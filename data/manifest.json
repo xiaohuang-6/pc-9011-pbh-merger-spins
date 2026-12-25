@@ -1,6 +1,6 @@
 {
   "compression": "gzip -9 -n (mtime=0)",
-  "file_count": 24,
+  "file_count": 27,
   "files": {
     "cluster_conv_facc0.json.gz": {
       "compressed_bytes": 94142,
@@ -14,11 +14,23 @@
       "uncompressed_bytes": 310550,
       "uncompressed_sha256": "a52b83079f21ac6f9ac6bf141a48fe4da061423ddb98da73d5a23d92bcd1ff3b"
     },
+    "eb_facc_scan.json.gz": {
+      "compressed_bytes": 86119,
+      "compressed_sha256": "254a2c7bb5dbb4cca21c8cb3e12e390a935deb38d39bfa7e132b80af50ea4fc3",
+      "uncompressed_bytes": 259161,
+      "uncompressed_sha256": "ed2fd826c3f7d27053a79731ffde83d88be510c807576e0f3c969fbed459a101"
+    },
     "eb_iso_aligned.json.gz": {
       "compressed_bytes": 36304,
       "compressed_sha256": "435566c0219b447c4100e61f0081ac2646dbffcf6e36ee903cbf5205ce40a692",
       "uncompressed_bytes": 121695,
       "uncompressed_sha256": "b0e2ff65465706eca754b72d6242e319e78c0c1eae20660a5504b932629d23f8"
+    },
+    "eb_ref_grid.json.gz": {
+      "compressed_bytes": 86067,
+      "compressed_sha256": "5274951849ae755096accee9624968f2c8a93fb0ec40dd0d5844334395c8c522",
+      "uncompressed_bytes": 296982,
+      "uncompressed_sha256": "0fc9d68cd3d369951285e98154832f59e01975216ed1bf783ae16ee1cb2afed9"
     },
     "fixed_0.json.gz": {
       "compressed_bytes": 42322,
@@ -140,6 +152,12 @@
       "uncompressed_bytes": 23956,
       "uncompressed_sha256": "a6a2bc4b64dd8866c6b0daa7f76b7e2ca82e8e47783155bf51970f95d0a3878c"
     },
+    "solve_rev2.cpp.gz": {
+      "compressed_bytes": 8415,
+      "compressed_sha256": "3eb413b0417b14a94942ab52e9fa4417f7047672c420b174f2b2910313773025",
+      "uncompressed_bytes": 31163,
+      "uncompressed_sha256": "710965e63870984b338552e54f57aec1e90bd0133a8c941e40caeada32c0a9bd"
+    },
     "wave5_digest.json.gz": {
       "compressed_bytes": 631499,
       "compressed_sha256": "f7663794c2eb76058cc4d14507d0bc40f6e75c524dfa0c90e63062e0a0f12bcd",
@@ -148,5 +166,7 @@
     }
   },
   "problem_id": "PC-009011",
-  "schema": "pc-data-manifest-v1"
+  "schema": "pc-data-manifest-v1",
+  "total_compressed_bytes": 1814406,
+  "total_uncompressed_bytes": 5179827
 }
